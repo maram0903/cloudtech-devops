@@ -1,0 +1,1 @@
+# Aucune dépendance supplémentaire au-delà de cloudtech-common
