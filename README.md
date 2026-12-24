@@ -8,9 +8,13 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-8_microservices-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-TypeScript-61DAFB?logo=react&logoColor=black)
-![Dapr](https://img.shields.io/badge/Dapr-1.19-0D2192?logo=dapr&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![Dapr](https://img.shields.io/badge/Dapr-1.19-0D2192?logo=dapr&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Kustomize-326CE5?logo=kubernetes&logoColor=white)
+![Jenkins](https://img.shields.io/badge/Jenkins-CD-D24939?logo=jenkins&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-m%C3%A9triques-E6522C?logo=prometheus&logoColor=white)
 
 ![Tableau de bord](docs/images/tableau-de-bord.png)
 
@@ -23,20 +27,22 @@ techniciens et met à jour les indicateurs, sans intervention humaine.
 ## Sommaire
 
 [Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Démonstration](#démonstration-en-5-minutes) ·
-[Architecture](#architecture) · [Dapr](#dapr) · [Tests](#tests) · [CI/CD](#cicd-et-sécurité) ·
-[Kubernetes](#kubernetes) · [Exploitation](#exploitation) · [Limites](#limites-et-perspectives)
+[Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-et-données) · [Tests](#tests) ·
+[CI/CD](#cicd) · [Kubernetes](#kubernetes) · [Supervision](#supervision) · [Sécurité](#sécurité) ·
+[Exploitation](#exploitation) · [Limites](#limites-et-perspectives)
 
 ## Réalisations
 
-| Étape | Contenu |
+| Partie | Contenu |
 |---|---|
-| **Application** | Frontend React + TypeScript, 8 microservices FastAPI documentés (Swagger), authentification JWT et droits par rôle vérifiés côté backend |
-| **Données** | PostgreSQL 16 avec un schéma par service et des migrations versionnées ; Redis 7 pour les événements, le cache et la révocation des sessions |
-| **Conteneurs** | Une image par service, utilisateur non root, healthchecks ; toute la plateforme démarre en une commande |
-| **Dapr** | Un sidecar par microservice : invocation de service, Pub/Sub, state store, politiques de résilience |
-| **CI/CD** | GitHub Actions (tests, analyses de sécurité, images) et Jenkins (déploiement, vérification, retour arrière) |
-| **Kubernetes** | Manifests Kustomize : probes, limites de ressources, NetworkPolicies, Ingress HTTPS, mises à jour progressives |
-| **Supervision** | Sondes réelles sur chaque service, alertes, incidents automatiques, métriques Prometheus |
+| **Frontend** | Application React + TypeScript : tableau de bord, projets, supervision, incidents, rapports, administration |
+| **Backend** | 8 microservices FastAPI documentés avec Swagger, droits par rôle vérifiés à chaque requête |
+| **Données** | PostgreSQL 16 avec un schéma par service et des migrations versionnées ; Redis 7 pour le cache et les événements |
+| **Communication** | Appels directs et événements entre services, avec Dapr |
+| **Conteneurs** | Une image par service, utilisateur non root, contrôles de santé, démarrage en une commande |
+| **Intégration continue** | GitHub Actions : tests, analyses de sécurité, construction et publication des images |
+| **Déploiement** | Pipeline Jenkins et manifests Kubernetes (Kustomize) |
+| **Supervision** | Sondes sur chaque service, alertes, incidents automatiques, métriques Prometheus |
 
 ## Démarrage rapide
 
@@ -79,21 +85,13 @@ Le scénario central du projet, d'une panne jusqu'à sa résolution :
 1. Se connecter en **technicien** (`tech@cloudtech360.demo`).
 2. **Supervision** → choisir un service → **Panne totale**.
 3. Une alerte critique est enregistrée et un incident `INC-10xx` s'ouvre automatiquement.
-4. La cloche de notifications s'incrémente : l'événement est passé par Dapr.
+4. La cloche de notifications s'incrémente pour les personnes concernées.
 5. **Incidents** → ouvrir l'incident → **Prendre en charge**, commenter, **Résoudre**, puis **Clôturer**.
 6. **Rapports** : temps de résolution, respect des SLA et tendances sont à jour.
 7. De retour sur le service, **Rétablissement** : l'alerte se résout toute seule.
 
-**Pour montrer la résilience apportée par Dapr**, arrêter le service de notifications, puis déclarer un incident dans
-l'interface :
-
-```bash
-docker compose stop notification-service
-# … déclarer un incident dans l'interface …
-docker compose start notification-service
-```
-
-La notification arrive au redémarrage : l'événement a été conservé, puis livré.
+Pour montrer les droits par rôle, se reconnecter en **employé** : les espaces Supervision et Administration ne sont plus
+accessibles.
 
 | Supervision | Incidents |
 |---|---|
@@ -107,13 +105,11 @@ La notification arrive au redémarrage : l'événement a été conservé, puis l
 
 ```mermaid
 flowchart LR
-    U[Navigateur] -->|:3000| F["Frontend Nginx<br/>React + passerelle /api"]
-    F --> S["8 microservices FastAPI<br/>auth · admin · employee · project<br/>monitoring · incident · notification · reporting"]
-    S <-->|localhost / jeton| D["8 sidecars Dapr"]
-    D <-->|appels entre services| D
-    D <-->|événements, état| R[(Redis)]
+    U[Navigateur] -->|:3000| F["Frontend<br/>Nginx + React"]
+    F -->|/api| S["8 microservices FastAPI<br/>auth · admin · employee · project<br/>monitoring · incident · notification · reporting"]
     S --> P[("PostgreSQL<br/>1 schéma par service")]
-    PR[Prometheus] -.->|/metrics| S & D
+    S <--> R[("Redis<br/>cache · événements")]
+    PR[Prometheus] -.->|métriques| S
 ```
 
 | Service | Responsabilité |
@@ -127,7 +123,12 @@ flowchart LR
 | **notification** | Notifications ciblées et préférences |
 | **reporting** | Indicateurs consolidés et historique |
 
-Seul le port 3000 est publié. PostgreSQL, Redis, les services et les sidecars restent sur le réseau privé.
+Seul le port 3000 est publié : les microservices et les bases de données restent sur un réseau privé.
+
+**Communication entre services.** Un service qui attend une réponse fait un appel direct (la supervision demande
+l'ouverture d'un incident) ; un service qui signale un fait publie un événement (l'incident est créé, les notifications
+suivent). Ces échanges passent par Dapr, qui gère les délais, les nouvelles tentatives et conserve les événements tant
+qu'ils ne sont pas traités. Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#dapr).
 
 ```
 ├── frontend/              application React et passerelle Nginx
@@ -146,23 +147,40 @@ Seul le port 3000 est publié. PostgreSQL, Redis, les services et les sidecars r
 Documentation détaillée : [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Événements](docs/EVENTS.md) ·
 [Kubernetes](k8s/README.md). Swagger de chaque service : `http://localhost:3000/api/<service>/docs`.
 
-## Dapr
+## Frontend
 
-| Brique | Usage dans le projet | Apport |
-|---|---|---|
-| **Invocation de service** | Monitoring → Incident, Project → Employee, Reporting → tous… | Appels par identifiant, délais et reprises hors du code ; mTLS sur Kubernetes |
-| **Pub/Sub** (Redis Streams) | Incidents, alertes, tâches, audit | Livraison « au moins une fois », reprises, topic de rebut |
-| **State store** | Cache du reporting, marqueurs du simulateur | Stockage interchangeable, expiration automatique |
-| **Resiliency** | Politiques communes aux 8 services | Réglage dans un seul fichier YAML |
+Application **React 18 + TypeScript** construite avec Vite, puis servie par **Nginx**.
 
-Les choix de conception (ce qui passe par Dapr, ce qui n'y passe pas, et pourquoi) sont expliqués dans
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#dapr). Composants : [`infra/dapr/`](infra/dapr).
+| Élément | Rôle |
+|---|---|
+| `src/pages/` | Un dossier par espace : projets, incidents, supervision, employés, rapports, administration… |
+| `src/components/` | Composants réutilisables : navigation, tableaux, formulaires, graphiques |
+| `src/api/` | Point unique d'appel aux API : jeton, délai d'attente, format d'erreur commun |
+| `src/auth/` | Session et routes protégées selon les permissions de l'utilisateur |
+| `nginx/default.conf` | Passerelle : `/api/<service>/…` est transmis au bon microservice |
+
+Si un service est arrêté, la passerelle renvoie une erreur claire et le reste de l'application continue de fonctionner.
+
+## Backend et données
+
+Les 8 services sont construits sur le même modèle, à quelques fichiers près :
+
+| Fichier | Contenu |
+|---|---|
+| `app/main.py` | Démarrage du service et données de démonstration |
+| `app/routes.py` | Points d'entrée de l'API et permissions exigées |
+| `app/schemas.py` | Validation des données reçues |
+| `migrations/` | Scripts SQL numérotés, appliqués une seule fois au démarrage |
+| `tests/` | Tests unitaires |
+
+Le code commun (sécurité, base de données, journaux, métriques) est dans `services/common`. Chaque service ne lit que
+**son** schéma PostgreSQL ; pour les données d'un autre, il passe par son API.
 
 ## Tests
 
 | Niveau | Commande | Couverture |
 |---|---|---|
-| **Unitaires** (103) | `make test` | Règles métier, sécurité JWT et mots de passe, droits, SLA, intégration Dapr |
+| **Unitaires** (103) | `make test` | Règles métier, sécurité JWT et mots de passe, droits, SLA, supervision, communication |
 | **Acceptation** (30) | `make e2e` | Critères A1 à A5 du cahier des charges, sur la plateforme démarrée |
 
 ```bash
@@ -180,7 +198,7 @@ make e2e        # plateforme démarrée
 | **A4** | Panne → alerte critique → incident → prise en charge → résolution |
 | **A5** | Notifications reçues, indicateurs cohérents, audit alimenté par plusieurs services |
 
-## CI/CD et sécurité
+## CI/CD
 
 ```mermaid
 flowchart LR
@@ -191,20 +209,29 @@ flowchart LR
     H -->|non| X[Retour arrière]
 ```
 
-Un contrôle en échec bloque la suite. Le déploiement Jenkins est lancé avec le tag de l'image validée par la CI.
+Un contrôle en échec bloque la suite : une image n'est publiée que si elle a passé tous les tests.
 
-| Mesure | Mise en œuvre |
+| Outil | Rôle |
 |---|---|
-| Authentification | JWT signés, sessions révocables, mots de passe hachés avec bcrypt, blocage après 5 échecs |
-| Autorisation | Permission exigée route par route, côté backend |
-| Échanges internes | Jetons dédiés entre services et sidecars ; routes `/internal` et `/dapr` bloquées par la passerelle |
-| Secrets | Générés dans `.env`, jamais versionnés ; Gitleaks analyse tout l'historique |
-| Conteneurs | Utilisateur non root, images analysées par Trivy |
-| Dépendances | Mises à jour proposées par Dependabot |
+| **GitHub Actions** | Tests, construction et publication des images à chaque envoi sur `main` |
+| **Hadolint** · **Semgrep** | Bonnes pratiques des Dockerfiles, analyse du code source |
+| **Gitleaks** · **Trivy** | Recherche de secrets dans l'historique, vulnérabilités des images |
+| **Jenkins** | Déploiement de la version choisie, contrôle des pods, retour arrière en cas d'échec |
+| **Dependabot** | Propositions de mise à jour des dépendances |
 
 ## Kubernetes
 
-Les manifests couvrent trois namespaces : `crm` (application), `data` (PostgreSQL, Redis) et `observability` (Prometheus).
+Les ressources sont réparties dans trois namespaces : `crm` (application), `data` (PostgreSQL, Redis) et
+`observability` (Prometheus).
+
+| Mécanisme | Utilité |
+|---|---|
+| Sondes de santé | N'envoyer du trafic qu'aux pods prêts, redémarrer ceux qui sont bloqués |
+| Requests et limits | Empêcher un service de prendre toutes les ressources |
+| Mises à jour progressives | Démarrer le nouveau pod avant d'arrêter l'ancien |
+| NetworkPolicies | Refuser le trafic par défaut, n'autoriser que les échanges utiles |
+| Ingress | Point d'entrée HTTPS unique |
+
 Avec les images construites localement :
 
 ```bash
@@ -216,6 +243,27 @@ kubectl -n crm get pods          # 2/2 : application + sidecar Dapr
 ```
 
 Guide complet : [k8s/README.md](k8s/README.md).
+
+## Supervision
+
+- **Dans l'application :** le service `monitoring` interroge les autres toutes les 15 secondes et compare latence,
+  processeur et mémoire à des seuils. Une indisponibilité crée une alerte critique et ouvre un incident.
+- **Prometheus :** chaque service expose le nombre et la durée de ses requêtes, son processeur et sa mémoire.
+- **Journaux :** format JSON, avec masquage des données sensibles.
+
+```bash
+docker compose --profile observability up -d    # Prometheus : http://localhost:9090
+```
+
+## Sécurité
+
+| Mesure | Mise en œuvre |
+|---|---|
+| Authentification | JWT signés, sessions révocables, mots de passe hachés avec bcrypt, blocage après 5 échecs |
+| Autorisation | Permission exigée route par route, côté backend |
+| Échanges internes | Jetons dédiés ; routes internes bloquées par la passerelle |
+| Secrets | Générés dans `.env`, jamais versionnés ; Gitleaks analyse tout l'historique |
+| Conteneurs | Utilisateur non root, images analysées par Trivy |
 
 ## Exploitation
 
