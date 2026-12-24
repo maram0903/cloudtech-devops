@@ -26,6 +26,17 @@ data:
         - incident-service.crm.svc.cluster.local:8000
         - notification-service.crm.svc.cluster.local:8000
         - reporting-service.crm.svc.cluster.local:8000
+    - job_name: dapr-sidecars
+      static_configs:
+      - targets:
+        - auth-service-dapr.crm.svc.cluster.local:9090
+        - admin-service-dapr.crm.svc.cluster.local:9090
+        - employee-service-dapr.crm.svc.cluster.local:9090
+        - project-service-dapr.crm.svc.cluster.local:9090
+        - monitoring-service-dapr.crm.svc.cluster.local:9090
+        - incident-service-dapr.crm.svc.cluster.local:9090
+        - notification-service-dapr.crm.svc.cluster.local:9090
+        - reporting-service-dapr.crm.svc.cluster.local:9090
 ---
 apiVersion: v1
 kind: Service

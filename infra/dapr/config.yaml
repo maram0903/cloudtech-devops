@@ -1,0 +1,16 @@
+# Configuration des sidecars Dapr pour Docker Compose.
+# Kubernetes a sa propre configuration (résolution de noms native, mTLS) : voir k8s/tools/generate_base.py.
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: cloudtech-dapr
+spec:
+  # DNS de Docker plutôt que mDNS (multicast) : l'app-id « incident-service » → sidecar « incident-service-dapr »
+  nameResolution:
+    component: nameformat
+    configuration:
+      format: "{appid}-dapr:50002"
+  metric:
+    enabled: true
+    http:
+      increasedCardinality: false   # pas d'URL complète dans les métriques

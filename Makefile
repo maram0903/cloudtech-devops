@@ -2,13 +2,16 @@
 SERVICES := auth admin employee project monitoring incident notification reporting
 COMPOSE  := docker compose
 
-.PHONY: help env up up-dev build ps logs logs-% stop down restart clean reset-data test e2e docs
+.PHONY: help env up up-dev build ps logs logs-% logs-dapr stop down restart clean reset-data test e2e docs
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_%-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-env: ## Crée .env à partir de .env.example avec des secrets aléatoires
-	@test -f .env && echo ".env existe déjà" || python3 scripts/init_env.py
+env: ## Crée .env avec des secrets aléatoires (ou complète les secrets manquants)
+	@python3 scripts/init_env.py
+
+logs-dapr: ## Suit les logs des 8 sidecars Dapr
+	$(COMPOSE) logs -f --tail=100 $(addsuffix -service-dapr,$(SERVICES))
 
 up: ## Construit et démarre toute la plateforme
 	$(COMPOSE) up --build -d
@@ -44,7 +47,7 @@ reset-data: ## ⚠ Supprime aussi les volumes PostgreSQL et Redis (perte défini
 	@echo "⚠  Cette action supprime DÉFINITIVEMENT les volumes cloudtech360_pgdata et cloudtech360_redisdata."
 	@read -p "Tapez SUPPRIMER pour confirmer : " ans && [ "$$ans" = "SUPPRIMER" ] && $(COMPOSE) down -v || echo "Annulé."
 
-test: ## Lance les tests unitaires des 8 microservices
+test: ## Lance les tests unitaires (bibliothèque partagée et 8 microservices)
 	./scripts/run_unit_tests.sh
 
 e2e: ## Lance les tests d'acceptation A1–A5 sur la stack démarrée

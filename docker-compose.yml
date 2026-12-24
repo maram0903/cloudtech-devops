@@ -19,6 +19,10 @@ x-service-env: &service-env
   JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET dans .env}
   JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-120}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Définir INTERNAL_API_KEY dans .env}
+  # Dapr : appels interservices, événements et cache passent par le sidecar de chaque service
+  DAPR_ENABLED: "true"
+  DAPR_API_TOKEN: ${DAPR_API_TOKEN:?Définir DAPR_API_TOKEN dans .env (make env)}
+  APP_API_TOKEN: ${APP_API_TOKEN:?Définir APP_API_TOKEN dans .env (make env)}
   HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-3}
   HTTP_RETRIES: ${HTTP_RETRIES:-2}
   SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
@@ -33,6 +37,41 @@ x-service: &service
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+# Sidecar Dapr : un conteneur « <service>-dapr » par microservice. Il n'est pas publié sur l'hôte et
+# son API exige DAPR_API_TOKEN. Conteneur séparé (et non réseau partagé) : l'application peut être
+# redémarrée ou recréée sans casser son sidecar.
+# « restart: true » : le sidecar relit les abonnements (/dapr/subscribe) quand Compose met à jour son service.
+x-dapr: &dapr
+  image: daprio/daprd:1.19.3
+  restart: unless-stopped
+  networks: [cloudtech-net]
+  environment:
+    DAPR_API_TOKEN: ${DAPR_API_TOKEN:?Définir DAPR_API_TOKEN dans .env (make env)}
+    APP_API_TOKEN: ${APP_API_TOKEN:?Définir APP_API_TOKEN dans .env (make env)}
+  entrypoint:
+    - /daprd
+    - --app-port=8000
+    - --dapr-listen-addresses=0.0.0.0
+    - --dapr-http-port=3500
+    - --dapr-internal-grpc-port=50002
+    - --resources-path=/dapr/resources
+    - --config=/dapr/config.yaml
+    # Application arrêtée ou base indisponible : la consommation est suspendue, rien n'est perdu
+    - --enable-app-health-check
+    - --app-health-check-path=/health
+    - --app-health-probe-timeout=2000
+    - --log-as-json
+  volumes:
+    - ./infra/dapr:/dapr:ro
+  healthcheck:
+    test: ["CMD", "/daprd", "--wait"]   # sidecar et composants prêts
+    interval: 5s
+    timeout: 5s
+    retries: 20
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
@@ -80,6 +119,7 @@ services:
       SERVICE_NAME: auth
       DB_SCHEMA: auth
       ROOT_PATH: /api/auth
+      DAPR_HTTP_ENDPOINT: http://auth-service-dapr:3500
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
       PASSWORD_RESET_DELIVERY: ${PASSWORD_RESET_DELIVERY:-log}
       REFRESH_EXPIRES_DAYS: ${REFRESH_EXPIRES_DAYS:-14}
@@ -94,6 +134,7 @@ services:
       SERVICE_NAME: admin
       DB_SCHEMA: admin
       ROOT_PATH: /api/admin
+      DAPR_HTTP_ENDPOINT: http://admin-service-dapr:3500
 
   employee-service:
     <<: *service
@@ -104,6 +145,7 @@ services:
       SERVICE_NAME: employee
       DB_SCHEMA: employee
       ROOT_PATH: /api/employee
+      DAPR_HTTP_ENDPOINT: http://employee-service-dapr:3500
 
   project-service:
     <<: *service
@@ -114,6 +156,7 @@ services:
       SERVICE_NAME: project
       DB_SCHEMA: project
       ROOT_PATH: /api/project
+      DAPR_HTTP_ENDPOINT: http://project-service-dapr:3500
 
   monitoring-service:
     <<: *service
@@ -124,6 +167,7 @@ services:
       SERVICE_NAME: monitoring
       DB_SCHEMA: monitoring
       ROOT_PATH: /api/monitoring
+      DAPR_HTTP_ENDPOINT: http://monitoring-service-dapr:3500
       SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-30}
       PROBE_INTERVAL_SECONDS: ${PROBE_INTERVAL_SECONDS:-15}
       PROMETHEUS_URL: http://prometheus:9090
@@ -137,6 +181,7 @@ services:
       SERVICE_NAME: incident
       DB_SCHEMA: incident
       ROOT_PATH: /api/incident
+      DAPR_HTTP_ENDPOINT: http://incident-service-dapr:3500
 
   notification-service:
     <<: *service
@@ -147,6 +192,7 @@ services:
       SERVICE_NAME: notification
       DB_SCHEMA: notification
       ROOT_PATH: /api/notification
+      DAPR_HTTP_ENDPOINT: http://notification-service-dapr:3500
 
   reporting-service:
     <<: *service
@@ -157,7 +203,65 @@ services:
       SERVICE_NAME: reporting
       DB_SCHEMA: reporting
       ROOT_PATH: /api/reporting
+      DAPR_HTTP_ENDPOINT: http://reporting-service-dapr:3500
       SNAPSHOT_INTERVAL_SECONDS: ${SNAPSHOT_INTERVAL_SECONDS:-600}
+
+  # ------------------------------------------------------------------ Sidecars Dapr
+  auth-service-dapr:
+    <<: *dapr
+    command: ["--app-id=auth-service", "--app-channel-address=auth-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      auth-service: { condition: service_started, restart: true }
+
+  admin-service-dapr:
+    <<: *dapr
+    command: ["--app-id=admin-service", "--app-channel-address=admin-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      admin-service: { condition: service_started, restart: true }
+
+  employee-service-dapr:
+    <<: *dapr
+    command: ["--app-id=employee-service", "--app-channel-address=employee-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      employee-service: { condition: service_started, restart: true }
+
+  project-service-dapr:
+    <<: *dapr
+    command: ["--app-id=project-service", "--app-channel-address=project-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      project-service: { condition: service_started, restart: true }
+
+  monitoring-service-dapr:
+    <<: *dapr
+    command: ["--app-id=monitoring-service", "--app-channel-address=monitoring-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      monitoring-service: { condition: service_started, restart: true }
+
+  incident-service-dapr:
+    <<: *dapr
+    command: ["--app-id=incident-service", "--app-channel-address=incident-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      incident-service: { condition: service_started, restart: true }
+
+  notification-service-dapr:
+    <<: *dapr
+    command: ["--app-id=notification-service", "--app-channel-address=notification-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      notification-service: { condition: service_started, restart: true }
+
+  reporting-service-dapr:
+    <<: *dapr
+    command: ["--app-id=reporting-service", "--app-channel-address=reporting-service"]
+    depends_on:
+      redis: { condition: service_healthy }
+      reporting-service: { condition: service_started, restart: true }
 
   # ------------------------------------------------------------------ Frontend + passerelle
   frontend:
@@ -176,6 +280,14 @@ services:
       incident-service: { condition: service_healthy }
       notification-service: { condition: service_healthy }
       reporting-service: { condition: service_healthy }
+      auth-service-dapr: { condition: service_healthy }
+      admin-service-dapr: { condition: service_healthy }
+      employee-service-dapr: { condition: service_healthy }
+      project-service-dapr: { condition: service_healthy }
+      monitoring-service-dapr: { condition: service_healthy }
+      incident-service-dapr: { condition: service_healthy }
+      notification-service-dapr: { condition: service_healthy }
+      reporting-service-dapr: { condition: service_healthy }
 
   # ------------------------------------------------------------------ Observabilité (optionnel)
   # Activé avec : docker compose --profile observability up -d

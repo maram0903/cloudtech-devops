@@ -4,6 +4,7 @@ Fournit : logs structurés, format d'erreur uniforme, CORS, journal des requête
 avec identifiant de corrélation, métriques Prometheus (GET /metrics),
 connexion PostgreSQL + migrations, Redis, bus d'événements et endpoint /health
 utilisé par les healthchecks Docker et par les sondes du Monitoring Service.
+Avec DAPR_ENABLED=true, ajoute les routes /dapr/* appelées par le sidecar.
 """
 import logging
 import time
@@ -17,11 +18,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
+from .dapr import sidecar_ready
 from .db import Database
 from .errors import install_error_handlers
-from .events import EventBus, connect_redis
+from .events import EventBus, connect_redis, create_bus, dapr_router
 from .logging import setup_logging
 from .metrics import record_request, render_metrics
+from .state import StateStore, create_state
 from .tracing import correlation_id
 
 
@@ -30,6 +33,7 @@ class ServiceContext:
     db: Database
     bus: EventBus
     redis: object
+    state: StateStore
 
 
 ctx = ServiceContext()
@@ -51,7 +55,9 @@ def create_app(
         ctx.db.connect()
         ctx.db.migrate(migrations_dir)
         ctx.redis = connect_redis()
-        ctx.bus = EventBus(ctx.redis)
+        ctx.bus = create_bus(ctx.redis)
+        ctx.state = create_state(ctx.redis)
+        app.state.bus = ctx.bus
         app.state.redis = ctx.redis
         if on_startup:
             on_startup()
@@ -71,6 +77,9 @@ def create_app(
         allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
         allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
     )
+
+    if settings.dapr_enabled:
+        app.include_router(dapr_router)
 
     access = logging.getLogger("access")
 
@@ -107,6 +116,8 @@ def create_app(
         status = "ok" if db_ok else "degraded"
         body = {"service": settings.service_name, "status": status,
                 "checks": {"postgres": db_ok, "redis": redis_ok}}
+        if settings.dapr_enabled:
+            body["checks"]["dapr"] = sidecar_ready()  # informatif : le sidecar a son propre healthcheck
         return JSONResponse(status_code=200 if db_ok else 503, content=body)
 
     @app.get("/metrics", include_in_schema=False, summary="Métriques au format Prometheus")

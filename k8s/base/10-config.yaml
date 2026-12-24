@@ -26,6 +26,7 @@ data:
   SMTP_PORT: '587'
   SMTP_FROM: CloudTech 360 <no-reply@example.com>
   SEED_DEMO_DATA: 'false'
+  DAPR_ENABLED: 'true'
   HTTP_TIMEOUT_SECONDS: '3'
   HTTP_RETRIES: '2'
   PROBE_INTERVAL_SECONDS: '15'

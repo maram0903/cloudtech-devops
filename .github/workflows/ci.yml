@@ -21,6 +21,8 @@ env:
   POSTGRES_PASSWORD: ci-placeholder
   JWT_SECRET: ci-placeholder
   INTERNAL_API_KEY: ci-placeholder
+  DAPR_API_TOKEN: ci-placeholder
+  APP_API_TOKEN: ci-placeholder
 
 jobs:
   # ------------------------------------------------------------ Qualité : tests unitaires
@@ -30,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [auth, admin, employee, project, monitoring, incident, notification, reporting]
+        service: [common, auth, admin, employee, project, monitoring, incident, notification, reporting]
     env:
       PYTHONPATH: ${{ github.workspace }}/services/common
     steps:

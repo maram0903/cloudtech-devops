@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     internal_api_key: str = "change-me-internal"
     prometheus_url: str = ""
 
+    # Dapr : si activé, les appels interservices, les événements et le cache passent par le sidecar.
+    # Désactivé (développement sans Docker) : HTTP direct, Redis Pub/Sub et Redis en direct.
+    dapr_enabled: bool = False
+    dapr_http_endpoint: str = "http://localhost:3500"
+    dapr_api_token: str = ""   # application → sidecar
+    app_api_token: str = ""    # sidecar → application (routes /dapr/*)
+    dapr_pubsub_name: str = "cloudtech-pubsub"
+    dapr_statestore_name: str = "cloudtech-state"
+
     # Communication interservices
     http_timeout_seconds: float = 3.0
     http_retries: int = 2

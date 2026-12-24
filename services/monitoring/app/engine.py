@@ -118,7 +118,7 @@ def simulator_loop(interval: int) -> None:
 
 def _is_pinned(service_id: int) -> bool:
     try:
-        return bool(ctx.redis.exists(f"monitoring:pinned:{service_id}"))
+        return bool(ctx.state.get(f"monitoring:pinned:{service_id}"))
     except Exception:  # noqa: BLE001
         return False
 
@@ -126,9 +126,9 @@ def _is_pinned(service_id: int) -> bool:
 def pin(service_id: int, on: bool) -> None:
     try:
         if on:
-            ctx.redis.setex(f"monitoring:pinned:{service_id}", 3600, "1")
+            ctx.state.set(f"monitoring:pinned:{service_id}", True, 3600)
         else:
-            ctx.redis.delete(f"monitoring:pinned:{service_id}")
+            ctx.state.delete(f"monitoring:pinned:{service_id}")
     except Exception:  # noqa: BLE001
         pass
 

@@ -3,7 +3,6 @@
 Un service indisponible ne bloque pas le tableau de bord : sa section est
 marquée `unavailable` et les autres indicateurs restent affichés.
 """
-import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -88,16 +87,15 @@ def summarize(results: dict[str, dict | None]) -> dict:
 def overview(force: bool = False) -> dict:
     if not force:
         try:
-            cached = ctx.redis.get(CACHE_KEY)
-            if cached:
-                data = json.loads(cached)
+            data = ctx.state.get(CACHE_KEY)
+            if data:
                 data["cached"] = True
                 return data
         except Exception:  # noqa: BLE001
             pass
     data = compute()
     try:
-        ctx.redis.setex(CACHE_KEY, CACHE_TTL, json.dumps(data, default=str))
+        ctx.state.set(CACHE_KEY, data, CACHE_TTL)
     except Exception:  # noqa: BLE001
         pass
     data["cached"] = False

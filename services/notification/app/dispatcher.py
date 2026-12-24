@@ -3,7 +3,6 @@ import logging
 from typing import Iterable, Optional
 
 from cloudtech_common.app import ctx
-from cloudtech_common.errors import ApiError
 from cloudtech_common.events import claim_event
 from cloudtech_common.http import client_for
 
@@ -50,11 +49,9 @@ def resolve_audience(audience: dict) -> list[int]:
     ids: set[int] = {int(u) for u in audience.get("user_ids", []) if u}
     roles = audience.get("roles")
     if roles:
-        try:
-            users = client_for("auth").get("/internal/users", params={"role": ",".join(roles)})
-            ids |= {u["id"] for u in users}
-        except ApiError as exc:
-            log.warning("Annuaire indisponible, notification non distribuée", extra={"ctx": {"error": exc.code}})
+        # Annuaire indisponible : l'erreur remonte, l'événement n'est pas marqué comme traité et Dapr le relance
+        users = client_for("auth").get("/internal/users", params={"role": ",".join(roles)})
+        ids |= {u["id"] for u in users}
     ids.discard(audience.get("exclude"))
     return sorted(ids)
 

@@ -2,7 +2,7 @@
 """Génère les manifests Kubernetes de base (k8s/base) à partir des sources du dépôt.
 
 Usage : python k8s/tools/generate_base.py     (à relancer après une modification de
-infra/ ou de frontend/nginx/default.conf, pour que les ConfigMaps restent synchronisées)
+infra/ (y compris infra/dapr/resources) ou de frontend/nginx/default.conf, pour que les ConfigMaps restent synchronisées)
 """
 from pathlib import Path
 
@@ -25,6 +25,7 @@ def _literal_representer(dumper, data):
 
 
 yaml.add_representer(Literal, _literal_representer, Dumper=yaml.SafeDumper)
+yaml.SafeDumper.ignore_aliases = lambda self, data: True  # pas d'ancres YAML dans les manifests
 
 
 def dump(docs: list[dict], path: Path, header: str) -> None:
@@ -85,6 +86,7 @@ def config_map() -> list[dict]:
         "SMTP_PORT": "587",
         "SMTP_FROM": "CloudTech 360 <no-reply@example.com>",
         "SEED_DEMO_DATA": "false",          # jamais de données fictives en production
+        "DAPR_ENABLED": "true",             # sidecar injecté, joint sur localhost:3500
         "HTTP_TIMEOUT_SECONDS": "3",
         "HTTP_RETRIES": "2",
         "PROBE_INTERVAL_SECONDS": "15",
@@ -187,6 +189,52 @@ def redis() -> list[dict]:
     ]
 
 
+# ------------------------------------------------------------------ Dapr
+DAPR_CONFIG = "cloudtech-dapr"
+DRAIN_SECONDS = 45
+DAPR_TOKENS = {"DAPR_API_TOKEN": "dapr-api-token", "APP_API_TOKEN": "app-api-token"}  # variable → Secret (clé « token »)
+
+
+def dapr_annotations(app: str, port: int) -> dict:
+    """Annotations lues par l'injecteur Dapr. Il crée aussi le Service « <app>-dapr » (gRPC interne, métriques)."""
+    return {
+        "dapr.io/enabled": "true",
+        "dapr.io/app-id": app,
+        "dapr.io/app-port": str(port),
+        "dapr.io/config": DAPR_CONFIG,
+        "dapr.io/api-token-secret": DAPR_TOKENS["DAPR_API_TOKEN"],
+        "dapr.io/app-token-secret": DAPR_TOKENS["APP_API_TOKEN"],
+        # Application arrêtée ou base indisponible : la consommation des événements est suspendue
+        "dapr.io/enable-app-health-check": "true",
+        "dapr.io/app-health-check-path": "/health",
+        "dapr.io/app-health-probe-timeout": "2000",
+        "dapr.io/disable-builtin-k8s-secret-store": "true",  # le sidecar n'a pas à lire les Secrets
+        "dapr.io/block-shutdown-duration": f"{DRAIN_SECONDS}s",
+        "dapr.io/log-as-json": "true",
+        "dapr.io/sidecar-seccomp-profile-type": "RuntimeDefault",
+        "dapr.io/sidecar-cpu-request": "50m",
+        "dapr.io/sidecar-memory-request": "64Mi",
+        "dapr.io/sidecar-cpu-limit": "300m",
+        "dapr.io/sidecar-memory-limit": "256Mi",
+    }
+
+
+def dapr_resources() -> list[dict]:
+    """Mêmes ressources que Docker Compose, avec l'adresse de Redis dans le cluster."""
+    docs = [{"apiVersion": "dapr.io/v1alpha1", "kind": "Configuration",
+             "metadata": {"name": DAPR_CONFIG, "namespace": APP_NS, "labels": labels("dapr")},
+             "spec": {"metric": {"enabled": True, "http": {"increasedCardinality": False}}}}]
+    for path in sorted((ROOT / "infra/dapr/resources").glob("*.yaml")):
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        doc["metadata"] |= {"namespace": APP_NS, "labels": labels("dapr")}
+        if doc["kind"] == "Component":
+            for item in doc["spec"]["metadata"]:
+                if item["name"] == "redisHost":
+                    item["value"] = f"redis.{DATA_NS}.svc.cluster.local:6379"
+        docs.append(doc)
+    return docs
+
+
 # ------------------------------------------------------------------ Microservices
 def service_pair(name: str, port: int, image: str, env: list[dict]) -> list[dict]:
     selector = {"app.kubernetes.io/name": name}
@@ -245,7 +293,16 @@ def microservices() -> list[dict]:
             {"name": "POSTGRES_PASSWORD", "valueFrom": {"secretKeyRef": {"name": "cloudtech-secrets", "key": "POSTGRES_PASSWORD"}}},
             {"name": "SMTP_PASSWORD", "valueFrom": {"secretKeyRef": {"name": "cloudtech-secrets", "key": "SMTP_PASSWORD", "optional": True}}},
         ]
-        docs += service_pair(f"{svc}-service", 8000, f"{IMAGE_PREFIX}/{svc}-service:{TAG}", env)
+        env += [{"name": var, "valueFrom": {"secretKeyRef": {"name": secret, "key": "token"}}}
+                for var, secret in DAPR_TOKENS.items()]
+        pair = service_pair(f"{svc}-service", 8000, f"{IMAGE_PREFIX}/{svc}-service:{TAG}", env)
+        pair[0]["spec"]["template"]["metadata"]["annotations"] |= dapr_annotations(f"{svc}-service", 8000)
+        # Mise à jour sans coupure : les autres sidecars gardent l'ancienne adresse jusqu'à l'expiration du DNS (30 s).
+        # L'ancien pod continue donc de répondre pendant DRAIN_SECONDS avant de s'arrêter.
+        pod = pair[0]["spec"]["template"]["spec"]
+        pod["terminationGracePeriodSeconds"] = DRAIN_SECONDS + 30
+        pod["containers"][0]["lifecycle"] = {"preStop": {"exec": {"command": ["sleep", str(DRAIN_SECONDS)]}}}
+        docs += pair
     return docs
 
 
@@ -311,6 +368,8 @@ def network_policies() -> list[dict]:
     def ns_sel(ns):
         return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": ns}}}
 
+    not_frontend = {"matchExpressions": [{"key": "app.kubernetes.io/name", "operator": "NotIn", "values": ["frontend"]}]}
+
     return [
         # Par défaut, aucune connexion entrante n'est autorisée dans crm
         policy("default-deny-ingress", APP_NS, {}, ingress_rules=[]),
@@ -323,6 +382,10 @@ def network_policies() -> list[dict]:
         policy("allow-internal-to-services", APP_NS, {"matchExpressions": [{"key": "app.kubernetes.io/name", "operator": "NotIn", "values": ["frontend"]}]},
                ingress_rules=[{"from": [{"podSelector": {}}, {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": OBS_NS}}}],
                                "ports": [{"port": 8000, "protocol": "TCP"}]}]),
+        # Sidecars Dapr : gRPC interne entre microservices (jamais depuis le frontend), métriques pour Prometheus
+        policy("allow-dapr-sidecars", APP_NS, not_frontend,
+               ingress_rules=[{"from": [{"podSelector": not_frontend}], "ports": [{"port": 50002, "protocol": "TCP"}]},
+                              {"from": [ns_sel(OBS_NS)], "ports": [{"port": 9090, "protocol": "TCP"}]}]),
         # PostgreSQL et Redis : uniquement depuis crm
         policy("allow-app-to-data", DATA_NS, {}, ingress_rules=[{"from": [ns_sel(APP_NS)],
                                                                  "ports": [{"port": 5432, "protocol": "TCP"},
@@ -340,6 +403,9 @@ def secret_example() -> str:
 #     --from-literal=SMTP_PASSWORD="<mot de passe SMTP>"
 # Le même POSTGRES_PASSWORD doit exister dans le namespace data (lu par PostgreSQL) :
 #   kubectl -n data create secret generic cloudtech-secrets --from-literal=POSTGRES_PASSWORD=...
+# Jetons Dapr (application → sidecar, et sidecar → application) ; la clé doit s'appeler « token » :
+#   kubectl -n crm create secret generic dapr-api-token --from-literal=token="$(openssl rand -hex 32)"
+#   kubectl -n crm create secret generic app-api-token --from-literal=token="$(openssl rand -hex 32)"
 ---
 apiVersion: v1
 kind: Secret
@@ -361,6 +427,24 @@ metadata:
 type: Opaque
 stringData:
   POSTGRES_PASSWORD: change-me
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dapr-api-token
+  namespace: crm
+type: Opaque
+stringData:
+  token: change-me
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-api-token
+  namespace: crm
+type: Opaque
+stringData:
+  token: change-me
 """
 # ------------------------------------------------------------------ Observabilité
 PROM_IMAGE = "prom/prometheus:v2.55.1"
@@ -370,7 +454,10 @@ def prometheus() -> list[dict]:
     targets = [f"{svc}-service.{APP_NS}.svc.cluster.local:8000" for svc in SERVICES]
     prom_cfg = {"global": {"scrape_interval": "15s"},
                 "scrape_configs": [{"job_name": "cloudtech-services", "metrics_path": "/metrics",
-                                    "static_configs": [{"targets": targets}]}]}
+                                    "static_configs": [{"targets": targets}]},
+                                   {"job_name": "dapr-sidecars",
+                                    "static_configs": [{"targets": [
+                                        f"{svc}-service-dapr.{APP_NS}.svc.cluster.local:9090" for svc in SERVICES]}]}]}
     return [
         {"apiVersion": "v1", "kind": "ConfigMap",
          "metadata": {"name": "prometheus-config", "namespace": OBS_NS, "labels": labels("prometheus")},
@@ -416,6 +503,7 @@ def main() -> None:
     dump(config_map(), BASE / "10-config.yaml", "Configuration non sensible")
     dump(postgres(), BASE / "20-postgres.yaml", "PostgreSQL (namespace data)")
     dump(redis(), BASE / "21-redis.yaml", "Redis (namespace data)")
+    dump(dapr_resources(), BASE / "25-dapr.yaml", "Dapr : configuration, Pub/Sub, état et résilience (namespace crm)")
     dump(microservices(), BASE / "30-services.yaml", "Microservices métier (namespace crm)")
     dump(frontend(), BASE / "40-frontend.yaml", "Frontend et passerelle (namespace crm)")
     dump(ingress(), BASE / "50-ingress.yaml", "Point d'entrée HTTPS")
@@ -424,7 +512,7 @@ def main() -> None:
     images = [f"{IMAGE_PREFIX}-{s}-service" for s in SERVICES] + [f"{IMAGE_PREFIX}-frontend"]
     kust = {
         "apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization",
-        "resources": ["00-namespaces.yaml", "10-config.yaml", "20-postgres.yaml", "21-redis.yaml",
+        "resources": ["00-namespaces.yaml", "10-config.yaml", "20-postgres.yaml", "21-redis.yaml", "25-dapr.yaml",
                       "30-services.yaml", "40-frontend.yaml", "50-ingress.yaml", "60-networkpolicies.yaml","70-observability.yaml"],
     }
     kust["images"] = [{"name": f"{IMAGE_PREFIX}/{s.removeprefix(IMAGE_PREFIX + '-')}",

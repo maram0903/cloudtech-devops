@@ -35,7 +35,7 @@ def startup() -> None:
 
 app = create_app(
     title="CloudTech 360 — Notification Service",
-    description="Centralisation des notifications (événements Redis), statut de lecture et préférences.",
+    description="Centralisation des notifications (événements Dapr), statut de lecture et préférences.",
     migrations_dir=Path(__file__).resolve().parent.parent / "migrations",
     on_startup=startup,
 )

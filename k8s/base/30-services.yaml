@@ -29,6 +29,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: auth-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -74,6 +91,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -107,9 +134,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -157,6 +191,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: admin-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -202,6 +253,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -235,9 +296,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -285,6 +353,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: employee-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -330,6 +415,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -363,9 +458,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -413,6 +515,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: project-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -458,6 +577,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -491,9 +620,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -541,6 +677,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: monitoring-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -586,6 +739,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -619,9 +782,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -669,6 +839,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: incident-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -714,6 +901,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -747,9 +944,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -797,6 +1001,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: notification-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -842,6 +1063,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -875,9 +1106,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service
@@ -925,6 +1163,23 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
         prometheus.io/path: /metrics
+        dapr.io/enabled: 'true'
+        dapr.io/app-id: reporting-service
+        dapr.io/app-port: '8000'
+        dapr.io/config: cloudtech-dapr
+        dapr.io/api-token-secret: dapr-api-token
+        dapr.io/app-token-secret: app-api-token
+        dapr.io/enable-app-health-check: 'true'
+        dapr.io/app-health-check-path: /health
+        dapr.io/app-health-probe-timeout: '2000'
+        dapr.io/disable-builtin-k8s-secret-store: 'true'
+        dapr.io/block-shutdown-duration: 45s
+        dapr.io/log-as-json: 'true'
+        dapr.io/sidecar-seccomp-profile-type: RuntimeDefault
+        dapr.io/sidecar-cpu-request: 50m
+        dapr.io/sidecar-memory-request: 64Mi
+        dapr.io/sidecar-cpu-limit: 300m
+        dapr.io/sidecar-memory-limit: 256Mi
     spec:
       serviceAccountName: cloudtech-app
       securityContext:
@@ -970,6 +1225,16 @@ spec:
               name: cloudtech-secrets
               key: SMTP_PASSWORD
               optional: true
+        - name: DAPR_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dapr-api-token
+              key: token
+        - name: APP_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-api-token
+              key: token
         startupProbe:
           httpGet:
             path: /health
@@ -1003,9 +1268,16 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - '45'
       volumes:
       - name: tmp
         emptyDir: {}
+      terminationGracePeriodSeconds: 75
 ---
 apiVersion: v1
 kind: Service

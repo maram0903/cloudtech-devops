@@ -1,0 +1,119 @@
+# Dapr : configuration, Pub/Sub, état et résilience (namespace crm)
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: cloudtech-dapr
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: dapr
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  metric:
+    enabled: true
+    http:
+      increasedCardinality: false
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudtech-pubsub
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: dapr
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  type: pubsub.redis
+  version: v1
+  metadata:
+  - name: redisHost
+    value: redis.data.svc.cluster.local:6379
+  - name: maxLenApprox
+    value: '10000'
+scopes:
+- auth-service
+- admin-service
+- employee-service
+- project-service
+- monitoring-service
+- incident-service
+- notification-service
+- reporting-service
+---
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: cloudtech-resiliency
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: dapr
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  policies:
+    timeouts:
+      appel: 3s
+      evenement: 30s
+    retries:
+      appel:
+        policy: constant
+        duration: 300ms
+        maxRetries: 2
+        matching:
+          httpStatusCodes: 500-599
+      evenement:
+        policy: constant
+        duration: 5s
+        maxRetries: 10
+  targets:
+    apps:
+      auth-service:
+        timeout: appel
+        retry: appel
+      admin-service:
+        timeout: appel
+        retry: appel
+      employee-service:
+        timeout: appel
+        retry: appel
+      project-service:
+        timeout: appel
+        retry: appel
+      monitoring-service:
+        timeout: appel
+        retry: appel
+      incident-service:
+        timeout: appel
+        retry: appel
+      notification-service:
+        timeout: appel
+        retry: appel
+      reporting-service:
+        timeout: appel
+        retry: appel
+    components:
+      cloudtech-pubsub:
+        inbound:
+          timeout: evenement
+          retry: evenement
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudtech-state
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: dapr
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+  - name: redisHost
+    value: redis.data.svc.cluster.local:6379
+scopes:
+- monitoring-service
+- reporting-service

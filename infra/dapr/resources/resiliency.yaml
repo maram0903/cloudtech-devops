@@ -1,0 +1,40 @@
+# Politiques de résilience appliquées par les sidecars (elles remplacent les reprises codées dans l'application).
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: cloudtech-resiliency
+spec:
+  policies:
+    timeouts:
+      appel: 3s
+      evenement: 30s
+    retries:
+      # Les erreurs fonctionnelles (4xx) ne sont jamais rejouées
+      appel:
+        policy: constant
+        duration: 300ms
+        maxRetries: 2
+        matching:
+          httpStatusCodes: "500-599"
+      # Environ 50 s de tentatives, puis topic cloudtech.deadletter
+      evenement:
+        policy: constant
+        duration: 5s
+        maxRetries: 10
+    # Pas de disjoncteur sur les appels : Dapr y compte aussi les 4xx comme des échecs. Quelques identifiants
+    # inexistants (404) suffiraient à couper un service sain pour tous les utilisateurs.
+  targets:
+    apps:
+      auth-service: &appel { timeout: appel, retry: appel }
+      admin-service: *appel
+      employee-service: *appel
+      project-service: *appel
+      monitoring-service: *appel
+      incident-service: *appel
+      notification-service: *appel
+      reporting-service: *appel
+    components:
+      cloudtech-pubsub:
+        inbound:
+          timeout: evenement
+          retry: evenement

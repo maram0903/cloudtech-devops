@@ -1,6 +1,10 @@
-"""Événements asynchrones via Redis Pub/Sub.
+"""Événements asynchrones : Dapr Pub/Sub, ou Redis Pub/Sub en développement sans Dapr.
 
-Canal unique `cloudtech.events`. Enveloppe normalisée (CDC §7.3) :
+Avec Dapr (DAPR_ENABLED=true), chaque type a son topic `cloudtech.<type>` ; la livraison est garantie
+« au moins une fois » : un gestionnaire en erreur est relancé, puis l'événement part dans le topic
+`cloudtech.deadletter`. Sans Dapr, un canal unique `cloudtech.events` est utilisé, sans garantie.
+
+Enveloppe normalisée (CDC §7.3), identique dans les deux modes :
 
   {
     "eventId": "uuid unique (permet aux consommateurs d'ignorer les doublons)",
@@ -24,10 +28,14 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
 
+import httpx
 import redis
+from fastapi import APIRouter, Body, Depends, Request
+from fastapi.responses import JSONResponse
 
 from .config import get_settings
-from .tracing import current_correlation_id
+from .dapr import require_sidecar, sidecar
+from .tracing import correlation_id, current_correlation_id
 
 log = logging.getLogger("events")
 
@@ -150,3 +158,81 @@ class EventBus:
         t = threading.Thread(target=_loop, name="event-subscriber", daemon=True)
         t.start()
         return t
+
+
+# ------------------------------------------------------------------ Dapr
+TOPIC_PREFIX = "cloudtech."
+DEAD_LETTER_TOPIC = TOPIC_PREFIX + "deadletter"
+EVENTS_ROUTE = "/dapr/events"
+PUBLISH_ATTEMPTS = 3
+
+
+class DaprEventBus(EventBus):
+    """Même interface que EventBus, mais publication et réception passent par le sidecar."""
+
+    def __init__(self, r: redis.Redis):
+        super().__init__(r)
+        self.handlers: dict[str, Callable[[dict], None]] = {}
+
+    def publish(self, event_type: str, payload: dict[str, Any]) -> bool:
+        msg = build_envelope(event_type, self.settings.service_name, payload)
+        path = f"/v1.0/publish/{self.settings.dapr_pubsub_name}/{TOPIC_PREFIX}{event_type}"
+        body = json.dumps(msg, default=str)
+        error = ""
+        for attempt in range(PUBLISH_ATTEMPTS):
+            try:
+                # Une reprise peut créer un doublon : les consommateurs l'écartent grâce à eventId
+                sidecar().post(path, content=body, headers={"Content-Type": "application/json"}).raise_for_status()
+                return True
+            except httpx.HTTPError as exc:
+                error = str(exc)[:120]
+                if attempt < PUBLISH_ATTEMPTS - 1:
+                    time.sleep(0.2 * (attempt + 1))
+        log.warning("Publication d'événement impossible",
+                    extra={"ctx": {"type": event_type, "eventId": msg["eventId"], "error": error}})
+        return False
+
+    def subscribe(self, types: Iterable[str], handler: Callable[[dict], None]) -> None:
+        """Déclare les abonnements : le sidecar les lit sur GET /dapr/subscribe au démarrage."""
+        for t in types:
+            self.handlers[t] = handler
+        log.info("Abonnements Dapr déclarés", extra={"ctx": {"types": sorted(self.handlers)}})
+
+    def subscriptions(self) -> list[dict]:
+        return [{"pubsubname": self.settings.dapr_pubsub_name, "topic": TOPIC_PREFIX + t,
+                 "route": EVENTS_ROUTE, "deadLetterTopic": DEAD_LETTER_TOPIC} for t in sorted(self.handlers)]
+
+
+dapr_router = APIRouter(include_in_schema=False, dependencies=[Depends(require_sidecar)])
+
+
+@dapr_router.get("/dapr/subscribe")
+def dapr_subscriptions(request: Request) -> list[dict]:
+    return request.app.state.bus.subscriptions()
+
+
+@dapr_router.post(EVENTS_ROUTE)
+def dapr_event(request: Request, cloud_event: Any = Body(default=None)):
+    """Réception d'un CloudEvent : `data` contient l'enveloppe CloudTech.
+
+    200 SUCCESS → acquitté ; 500 → relancé par Dapr ; DROP → message inexploitable, jamais relancé.
+    """
+    event = cloud_event.get("data") if isinstance(cloud_event, dict) else None
+    handler = request.app.state.bus.handlers.get(event.get("type")) if isinstance(event, dict) else None
+    if handler is None:
+        log.warning("Événement Dapr inexploitable, écarté")
+        return {"status": "DROP"}
+    token = correlation_id.set(event.get("correlationId") or current_correlation_id())
+    try:
+        handler(event)
+    except Exception:  # noqa: BLE001
+        log.exception("Erreur dans le gestionnaire d'événement, nouvelle tentative par Dapr",
+                      extra={"ctx": {"type": event.get("type"), "eventId": event.get("eventId")}})
+        return JSONResponse(status_code=500, content={"status": "RETRY"})
+    finally:
+        correlation_id.reset(token)
+    return {"status": "SUCCESS"}
+
+
+def create_bus(r: redis.Redis) -> EventBus:
+    return DaprEventBus(r) if get_settings().dapr_enabled else EventBus(r)

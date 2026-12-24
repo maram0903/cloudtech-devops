@@ -35,7 +35,7 @@ def startup() -> None:
                              "VALUES (%s,%s,%s,%s,%s)", d)
         log.info("Départements de démonstration créés")
 
-    # Les autres services publient leurs événements d'audit sur Redis : on les persiste ici.
+    # Les autres services publient leurs événements d'audit sur le bus : on les persiste ici.
     def on_audit(event: dict) -> None:
         payload = event.get("payload", {})
         with ctx.db.tx() as conn:

@@ -18,6 +18,7 @@ from prometheus_client import Gauge
 
 from cloudtech_common.app import ctx
 from cloudtech_common.config import get_settings
+from cloudtech_common.dapr import wait_for_sidecar
 
 from . import engine
 
@@ -83,6 +84,7 @@ def run_once() -> None:
 
 def start_prober(interval: int) -> None:
     def _loop() -> None:
+        wait_for_sidecar()  # une panne détectée au démarrage doit pouvoir être publiée et escaladée
         while True:
             try:
                 run_once()

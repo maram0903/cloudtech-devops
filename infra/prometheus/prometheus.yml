@@ -17,3 +17,16 @@ scrape_configs:
           - incident-service:8000
           - notification-service:8000
           - reporting-service:8000
+
+  # Sidecars Dapr : latence et erreurs des invocations, publications et reprises
+  - job_name: dapr-sidecars
+    static_configs:
+      - targets:
+          - auth-service-dapr:9090
+          - admin-service-dapr:9090
+          - employee-service-dapr:9090
+          - project-service-dapr:9090
+          - monitoring-service-dapr:9090
+          - incident-service-dapr:9090
+          - notification-service-dapr:9090
+          - reporting-service-dapr:9090

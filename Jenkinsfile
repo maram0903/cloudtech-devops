@@ -21,6 +21,8 @@ pipeline {
                     if (!params.IMAGE_TAG?.trim()) { error('IMAGE_TAG est obligatoire') }
                 }
                 sh 'kubectl version --client && kubectl cluster-info'
+                // Dapr doit être installé sur le cluster (dapr init -k, voir k8s/README.md)
+                sh 'kubectl get crd components.dapr.io configurations.dapr.io resiliencies.dapr.io'
             }
         }
 
@@ -50,8 +52,9 @@ pipeline {
             steps {
                 withCredentials([file(credentialsId: 'cloudtech-kubeconfig', variable: 'KUBECONFIG')]) {
                     sh 'kubectl -n crm get pods -o wide'
+                    // Les anciens pods se terminent après 45 s (vidange des sidecars Dapr) : ils sont ignorés
                     sh '''
-                        bad=$(kubectl -n crm get pods --no-headers | awk '$3 != "Running" {print}')
+                        bad=$(kubectl -n crm get pods --no-headers | awk '$3 != "Running" && $3 != "Terminating" && $3 != "Completed" {print}')
                         if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
                     '''
                 }

@@ -128,7 +128,7 @@ def main() -> int:
     c.post(f"{URL['monitoring']}/services/{target['id']}/simulate", headers=h(tech_tok), json={"scenario": "recover"})
 
     print("\nA5 — Notifications et indicateurs")
-    time.sleep(1.5)  # distribution asynchrone via Redis Pub/Sub
+    time.sleep(1.5)  # distribution asynchrone des événements
     r = c.get(f"{URL['notification']}/notifications", headers=h(tech_tok))
     titles = [n["title"] for n in r.json()["items"]]
     check("A5", "Le technicien reçoit la notification de l'incident",

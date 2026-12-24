@@ -1,0 +1,16 @@
+# Bus d'événements : Redis Streams (livraison « au moins une fois », un groupe de consommateurs par service).
+# Repris dans k8s/base/25-dapr.yaml par k8s/tools/generate_base.py.
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudtech-pubsub
+spec:
+  type: pubsub.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: redis:6379
+    - name: maxLenApprox        # borne chaque topic : Redis est limité à 128 Mo
+      value: "10000"
+scopes: [auth-service, admin-service, employee-service, project-service,
+         monitoring-service, incident-service, notification-service, reporting-service]

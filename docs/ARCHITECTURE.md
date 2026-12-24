@@ -26,8 +26,44 @@ flowchart LR
     A & AD & E & P & M & I & N & R <--> RD[(Redis<br/>Pub/Sub · cache · révocation)]
 ```
 
+Les flèches pointillées et les accès Pub/Sub et cache passent par les **sidecars Dapr** (voir ci-dessous).
+
 Tous les conteneurs partagent le réseau Docker privé `cloudtech-net` et se joignent par **nom de service**
 (`http://incident-service:8000`). Seul le conteneur `frontend` publie un port sur l'hôte (3000).
+
+## Dapr
+
+Chaque microservice a son sidecar Dapr : un conteneur `<service>-dapr` dans Docker Compose, un conteneur injecté dans
+le pod sur Kubernetes. L'application lui parle en HTTP, sans SDK (`cloudtech_common/dapr.py`).
+
+```mermaid
+flowchart LR
+    M[monitoring-service] -->|invoke incident-service| MD[sidecar monitoring]
+    MD -->|gRPC :50002| ID[sidecar incident]
+    ID --> I[incident-service]
+    I -->|publish| ID
+    ID --> R[(Redis Streams)]
+    R --> ND[sidecar notification]
+    ND -->|POST /dapr/events| N[notification-service]
+```
+
+| Brique Dapr | Remplace | Ressource |
+|---|---|---|
+| Invocation de service | appels HTTP directs `http://incident-service:8000` | app-id = `<service>-service` |
+| Pub/Sub | Redis Pub/Sub (messages perdus si le consommateur est arrêté) | `cloudtech-pubsub` (`pubsub.redis`) |
+| State store | cache du reporting, marqueurs du simulateur | `cloudtech-state` (`state.redis`) |
+| Resiliency | reprises codées dans l'application | `cloudtech-resiliency` |
+
+Choix à connaître :
+
+- **La révocation des JWT reste en accès Redis direct** : elle est lue à chaque requête, par tous les services, alors
+  qu'un state store Dapr est privé à chaque application.
+- **Les sondes du Monitoring Service restent directes** : elles doivent mesurer le service, pas le sidecar.
+- **La passerelle Nginx n'a pas de sidecar** ; elle bloque `/internal/*` et `/dapr/*`.
+- **Pas de disjoncteur** : celui de Dapr compte aussi les 4xx ; cinq identifiants inexistants couperaient un service sain.
+- **Jetons** : `DAPR_API_TOKEN` (application → sidecar) et `APP_API_TOKEN` (sidecar → application, exigé sur `/dapr/*`).
+- **mTLS** entre sidecars sur Kubernetes ; pas dans Docker Compose, où le trafic reste sur le réseau privé.
+- **`DAPR_ENABLED=false`** revient aux appels directs et à Redis Pub/Sub (développement sans Docker).
 
 ## Découpage en microservices
 
@@ -59,7 +95,7 @@ services/<service>/
 
 La bibliothèque partagée `services/common` (paquet `cloudtech_common`) ne contient **que** des briques
 transverses : configuration par variables d'environnement, logs JSON, format d'erreur, pool PostgreSQL +
-moteur de migrations, client HTTP interservices, bus d'événements Redis, sécurité JWT/RBAC, pagination.
+moteur de migrations, client HTTP interservices et bus d'événements (via Dapr), sécurité JWT/RBAC, pagination.
 
 ## Propriété des données
 
@@ -113,7 +149,8 @@ Les permissions des rôles non administrateurs sont modifiables depuis l'interfa
 ## Fiabilité de la communication interservices
 
 - **Délais d'attente** : 3 s par défaut (`HTTP_TIMEOUT_SECONDS`), 2,5 s pour le reporting.
-- **Tentatives** : 2 reprises avec backoff exponentiel sur erreurs réseau/5xx (`HTTP_RETRIES`) ; jamais sur 4xx.
+- **Tentatives** : 2 reprises sur erreurs réseau/5xx, faites par le sidecar (`resiliency.yaml`) ; jamais sur 4xx.
+- **Événements** : livrés au moins une fois, voir [EVENTS.md](EVENTS.md).
 - **Indisponibilité** : l'erreur est convertie en `503 DEPENDENCY_UNAVAILABLE` au format uniforme.
 - **Dégradation gracieuse** :
   - le Reporting affiche les indicateurs disponibles et signale les sources manquantes ;
@@ -129,7 +166,7 @@ Les permissions des rôles non administrateurs sont modifiables depuis l'interfa
 sequenceDiagram
     participant M as Monitoring
     participant I as Incident
-    participant R as Redis Pub/Sub
+    participant R as Dapr Pub/Sub (Redis)
     participant N as Notification
     participant A as Auth
     participant Rep as Reporting

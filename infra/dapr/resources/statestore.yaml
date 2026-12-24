@@ -1,0 +1,13 @@
+# État temporaire : cache du reporting et marqueurs du simulateur (clés préfixées par l'app-id, avec TTL).
+# La révocation des JWT reste dans Redis en direct : elle est lue par tous les services à chaque requête.
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudtech-state
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: redis:6379
+scopes: [monitoring-service, reporting-service]
