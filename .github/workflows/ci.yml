@@ -168,5 +168,10 @@ jobs:
             name="${img#cloudtech360/}"; name="${name%%:*}"
             target="ghcr.io/${owner}/cloudtech360-${name}:${GITHUB_SHA}"
             docker tag "$img" "$target"
-            docker push "$target"
+            # GHCR renvoie parfois une erreur passagère (« unknown blob ») : 4 tentatives par image
+            for attempt in 1 2 3 4; do
+              docker push "$target" && break
+              if [ "$attempt" -eq 4 ]; then echo "Échec de la publication de $target"; exit 1; fi
+              sleep $((attempt * 10))
+            done
           done
