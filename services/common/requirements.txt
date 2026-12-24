@@ -1,7 +1,7 @@
 # Dépendances de la bibliothèque partagée (identiques à pyproject.toml).
 # Installées directement par les Dockerfiles : aucune étape de build (setuptools) nécessaire.
 fastapi==0.115.6
-uvicorn[standard]==0.32.1
+uvicorn[standard]==0.58.0
 pydantic==2.10.4
 pydantic-settings==2.7.0
 email-validator==2.2.0
