@@ -2,7 +2,7 @@
 # CloudTech 360 — frontend React (build multi-étapes)
 
 # 1) Construction du bundle de production
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /app
 
