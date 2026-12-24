@@ -88,6 +88,8 @@ def start_prober(interval: int) -> None:
         while True:
             try:
                 run_once()
+                # Aussi ici : le simulateur, qui fait ce rattrapage, est désactivé en production
+                engine.retry_pending_escalations()
             except Exception:  # noqa: BLE001
                 log.exception("Erreur de la sonde")
             time.sleep(interval)

@@ -6,7 +6,7 @@ pipeline {
 
     parameters {
         string(name: 'IMAGE_TAG', defaultValue: '', description: 'Tag GHCR à déployer (SHA du commit validé)')
-        string(name: 'REGISTRY_OWNER', defaultValue: 'your-org', description: 'Propriétaire du registre GHCR')
+        string(name: 'REGISTRY_OWNER', defaultValue: 'maram0903', description: 'Propriétaire du registre GHCR')
     }
 
     options {
