@@ -1,0 +1,142 @@
+# PostgreSQL (namespace data)
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: data
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+data:
+  01-schemas.sql: |
+    -- Exécuté une seule fois, à la création du volume PostgreSQL.
+    -- Une instance, une base, un schéma logique par microservice (cf. CDC §3.4).
+    -- Chaque service crée/migre ses propres tables dans SON schéma au démarrage
+    -- (migrations versionnées dans services/<service>/migrations, table schema_migrations).
+    CREATE SCHEMA IF NOT EXISTS auth;
+    CREATE SCHEMA IF NOT EXISTS admin;
+    CREATE SCHEMA IF NOT EXISTS employee;
+    CREATE SCHEMA IF NOT EXISTS project;
+    CREATE SCHEMA IF NOT EXISTS monitoring;
+    CREATE SCHEMA IF NOT EXISTS incident;
+    CREATE SCHEMA IF NOT EXISTS notification;
+    CREATE SCHEMA IF NOT EXISTS reporting;
+
+    COMMENT ON SCHEMA auth IS 'Auth Service — comptes, rôles, permissions';
+    COMMENT ON SCHEMA admin IS 'Administration Service — départements, paramètres, audit';
+    COMMENT ON SCHEMA employee IS 'Employee Service — employés, équipes, compétences';
+    COMMENT ON SCHEMA project IS 'Project Service — projets, tâches, affectations';
+    COMMENT ON SCHEMA monitoring IS 'Monitoring Service — services supervisés, mesures, alertes';
+    COMMENT ON SCHEMA incident IS 'Incident Service — incidents, commentaires, SLA';
+    COMMENT ON SCHEMA notification IS 'Notification Service — notifications, préférences';
+    COMMENT ON SCHEMA reporting IS 'Reporting Service — instantanés d''indicateurs';
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: data
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  clusterIP: None
+  ports:
+  - name: pg
+    port: 5432
+    targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: data
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+    spec:
+      serviceAccountName: cloudtech-data
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: postgres
+        image: postgres:16.6-alpine
+        ports:
+        - containerPort: 5432
+          name: pg
+        env:
+        - name: POSTGRES_DB
+          value: cloudtech
+        - name: POSTGRES_USER
+          value: cloudtech
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - cloudtech
+            - -d
+            - cloudtech
+          periodSeconds: 10
+        livenessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - cloudtech
+            - -d
+            - cloudtech
+          initialDelaySeconds: 30
+          periodSeconds: 20
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+      volumes:
+      - name: init
+        configMap:
+          name: postgres-init
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi

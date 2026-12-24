@@ -1,0 +1,1025 @@
+# Microservices métier (namespace crm)
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: auth-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: auth-service
+        image: cloudtech360/auth-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: auth
+        - name: DB_SCHEMA
+          value: auth
+        - name: ROOT_PATH
+          value: /api/auth
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: auth-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: auth-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: admin-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: admin-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: admin-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: admin-service
+        image: cloudtech360/admin-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: admin
+        - name: DB_SCHEMA
+          value: admin
+        - name: ROOT_PATH
+          value: /api/admin
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: admin-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: admin-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: employee-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: employee-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: employee-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: employee-service
+        image: cloudtech360/employee-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: employee
+        - name: DB_SCHEMA
+          value: employee
+        - name: ROOT_PATH
+          value: /api/employee
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: employee-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: employee-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: project-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: project-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: project-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: project-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: project-service
+        image: cloudtech360/project-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: project
+        - name: DB_SCHEMA
+          value: project
+        - name: ROOT_PATH
+          value: /api/project
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: project-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: project-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: project-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitoring-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: monitoring-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: monitoring-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: monitoring-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: monitoring-service
+        image: cloudtech360/monitoring-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: monitoring
+        - name: DB_SCHEMA
+          value: monitoring
+        - name: ROOT_PATH
+          value: /api/monitoring
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: monitoring-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: monitoring-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: monitoring-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: incident-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: incident-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: incident-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: incident-service
+        image: cloudtech360/incident-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: incident
+        - name: DB_SCHEMA
+          value: incident
+        - name: ROOT_PATH
+          value: /api/incident
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: incident-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: incident-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: notification-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notification-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notification-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: notification-service
+        image: cloudtech360/notification-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: notification
+        - name: DB_SCHEMA
+          value: notification
+        - name: ROOT_PATH
+          value: /api/notification
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: notification-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: notification-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reporting-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: reporting-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: reporting-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: reporting-service
+        app.kubernetes.io/part-of: cloudtech360
+        app.kubernetes.io/managed-by: kustomize
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8000'
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: cloudtech-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: reporting-service
+        image: cloudtech360/reporting-service:1.0.0
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: cloudtech-config
+        env:
+        - name: SERVICE_NAME
+          value: reporting
+        - name: DB_SCHEMA
+          value: reporting
+        - name: ROOT_PATH
+          value: /api/reporting
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: JWT_SECRET
+        - name: INTERNAL_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: INTERNAL_API_KEY
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: POSTGRES_PASSWORD
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudtech-secrets
+              key: SMTP_PASSWORD
+              optional: true
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reporting-service
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: reporting-service
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    app.kubernetes.io/name: reporting-service
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http

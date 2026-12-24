@@ -1,0 +1,54 @@
+# Overlay LOCAL (Docker Desktop, kind, minikube) : images construites sur la machine, données de démonstration.
+# Utilisation : kubectl apply -k k8s/overlays/local
+# NE PAS utiliser en production : SEED_DEMO_DATA=true crée des comptes au mot de passe connu.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+
+# Les images de la base pointent vers GHCR ; ici on utilise celles construites par « docker compose build ».
+images:
+  - name: ghcr.io/OWNER/cloudtech360-auth-service
+    newName: cloudtech360/auth-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-admin-service
+    newName: cloudtech360/admin-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-employee-service
+    newName: cloudtech360/employee-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-project-service
+    newName: cloudtech360/project-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-monitoring-service
+    newName: cloudtech360/monitoring-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-incident-service
+    newName: cloudtech360/incident-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-notification-service
+    newName: cloudtech360/notification-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-reporting-service
+    newName: cloudtech360/reporting-service
+    newTag: 1.0.0
+  - name: ghcr.io/OWNER/cloudtech360-frontend
+    newName: cloudtech360/frontend
+    newTag: 1.0.0
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: cloudtech-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cloudtech-config
+        namespace: crm
+      data:
+        SEED_DEMO_DATA: "true"
+        PASSWORD_RESET_DELIVERY: "log"
+        PUBLIC_APP_URL: "http://localhost:3000"
+        CORS_ORIGINS: "http://localhost:3000"
+        SIMULATOR_INTERVAL_SECONDS: "30"

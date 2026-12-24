@@ -1,0 +1,37 @@
+# Surcharge de développement : publie PostgreSQL, Redis et chaque microservice sur
+# 127.0.0.1 uniquement (diagnostic, Swagger direct, client SQL).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+#
+# Ports : 8001 auth · 8002 admin · 8003 employee · 8004 project · 8005 monitoring
+#         8006 incident · 8007 notification · 8008 reporting · 5432 PostgreSQL · 6379 Redis
+
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
+  auth-service:
+    ports: ["127.0.0.1:8001:8000"]
+    environment: { ROOT_PATH: "" }
+  admin-service:
+    ports: ["127.0.0.1:8002:8000"]
+    environment: { ROOT_PATH: "" }
+  employee-service:
+    ports: ["127.0.0.1:8003:8000"]
+    environment: { ROOT_PATH: "" }
+  project-service:
+    ports: ["127.0.0.1:8004:8000"]
+    environment: { ROOT_PATH: "" }
+  monitoring-service:
+    ports: ["127.0.0.1:8005:8000"]
+    environment: { ROOT_PATH: "", SIMULATOR_INTERVAL_SECONDS: "10" }
+  incident-service:
+    ports: ["127.0.0.1:8006:8000"]
+    environment: { ROOT_PATH: "" }
+  notification-service:
+    ports: ["127.0.0.1:8007:8000"]
+    environment: { ROOT_PATH: "" }
+  reporting-service:
+    ports: ["127.0.0.1:8008:8000"]
+    environment: { ROOT_PATH: "" }

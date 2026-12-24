@@ -1,0 +1,51 @@
+/* Palette inspirée de l'identité ENIT Junior Entreprise : bleu nuit ardoise + turquoise. */
+:root {
+  --bg-0: #16212e;
+  --bg-1: #1b2838;
+  --bg-2: #22344a;
+  --bg-grad: radial-gradient(1200px 700px at 85% -10%, rgba(34, 199, 201, 0.10), transparent 60%),
+             radial-gradient(900px 600px at -10% 110%, rgba(52, 96, 112, 0.45), transparent 60%),
+             linear-gradient(160deg, #1a2635 0%, #22384a 55%, #2c4a58 100%);
+
+  --surface: rgba(35, 50, 70, 0.72);
+  --surface-solid: #26364c;
+  --surface-2: rgba(44, 62, 86, 0.75);
+  --surface-hover: rgba(58, 80, 108, 0.55);
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+
+  --teal: #1bb7ba;
+  --teal-400: #22c7c9;
+  --teal-600: #0f9da2;
+  --teal-glow: rgba(34, 199, 201, 0.35);
+  --teal-soft: rgba(34, 199, 201, 0.12);
+
+  --text: #f3f7fa;
+  --text-2: #c3cfdb;
+  --muted: #8b9cb0;
+  --faint: #5f7186;
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.13);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.13);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167, 139, 250, 0.14);
+
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow: 0 10px 30px rgba(6, 12, 20, 0.35);
+  --shadow-lg: 0 24px 60px rgba(6, 12, 20, 0.5);
+
+  --font: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sidebar-w: 264px;
+  --topbar-h: 72px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

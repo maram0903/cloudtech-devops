@@ -1,0 +1,17 @@
+# Mises à jour automatiques des dépendances (contrôle de la chaîne d'approvisionnement, CDC §10)
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/services/common", "/services/auth", "/services/admin", "/services/employee",
+                  "/services/project", "/services/monitoring", "/services/incident",
+                  "/services/notification", "/services/reporting"]
+    schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directories: ["/services", "/frontend"]
+    schedule: {interval: weekly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}

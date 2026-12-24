@@ -1,0 +1,30 @@
+# Point d'entrée HTTPS
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloudtech-ingress
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: ingress
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - cloudtech.example.com
+    secretName: cloudtech-tls
+  rules:
+  - host: cloudtech.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              name: http

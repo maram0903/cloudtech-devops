@@ -1,0 +1,56 @@
+# Namespaces et comptes de service
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crm
+  labels:
+    app.kubernetes.io/name: crm
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+  annotations:
+    purpose: Frontend, passerelle et microservices métier
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data
+  labels:
+    app.kubernetes.io/name: data
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+  annotations:
+    purpose: PostgreSQL et Redis, non exposés à Internet
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    app.kubernetes.io/name: observability
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+  annotations:
+    purpose: Prometheus et composants d'observabilité
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudtech-app
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: crm
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudtech-data
+  namespace: data
+  labels:
+    app.kubernetes.io/name: data
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+automountServiceAccountToken: false

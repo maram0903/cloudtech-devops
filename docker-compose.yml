@@ -1,0 +1,202 @@
+# CloudTech 360 — stack complète (étape 2 : dockerisation)
+#   cp .env.example .env   # puis renseigner les secrets
+#   docker compose up --build -d
+#   → http://localhost:3000
+#
+# Seul le frontend (qui sert aussi de passerelle /api) est publié sur l'hôte.
+# Pour exposer PostgreSQL, Redis et les services en local : voir docker-compose.dev.yml.
+
+name: cloudtech360
+
+x-service-env: &service-env
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:-cloudtech}
+  POSTGRES_USER: ${POSTGRES_USER:-cloudtech}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET dans .env}
+  JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-120}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Définir INTERNAL_API_KEY dans .env}
+  HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-3}
+  HTTP_RETRIES: ${HTTP_RETRIES:-2}
+  SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-CloudTech@2026}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+
+x-service: &service
+  build:
+    context: ./services
+  restart: unless-stopped
+  networks: [cloudtech-net]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # ------------------------------------------------------------------ Données
+  postgres:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cloudtech}
+      POSTGRES_USER: ${POSTGRES_USER:-cloudtech}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [cloudtech-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4.1-alpine
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - redisdata:/data
+      - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks: [cloudtech-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ------------------------------------------------------------------ Microservices
+  auth-service:
+    <<: *service
+    build: { context: ./services, dockerfile: auth/Dockerfile }
+    image: cloudtech360/auth-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: auth
+      DB_SCHEMA: auth
+      ROOT_PATH: /api/auth
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      PASSWORD_RESET_DELIVERY: ${PASSWORD_RESET_DELIVERY:-log}
+      REFRESH_EXPIRES_DAYS: ${REFRESH_EXPIRES_DAYS:-14}
+      PASSWORD_RESET_MINUTES: ${PASSWORD_RESET_MINUTES:-30}
+
+  admin-service:
+    <<: *service
+    build: { context: ./services, dockerfile: admin/Dockerfile }
+    image: cloudtech360/admin-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: admin
+      DB_SCHEMA: admin
+      ROOT_PATH: /api/admin
+
+  employee-service:
+    <<: *service
+    build: { context: ./services, dockerfile: employee/Dockerfile }
+    image: cloudtech360/employee-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: employee
+      DB_SCHEMA: employee
+      ROOT_PATH: /api/employee
+
+  project-service:
+    <<: *service
+    build: { context: ./services, dockerfile: project/Dockerfile }
+    image: cloudtech360/project-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: project
+      DB_SCHEMA: project
+      ROOT_PATH: /api/project
+
+  monitoring-service:
+    <<: *service
+    build: { context: ./services, dockerfile: monitoring/Dockerfile }
+    image: cloudtech360/monitoring-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: monitoring
+      DB_SCHEMA: monitoring
+      ROOT_PATH: /api/monitoring
+      SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-30}
+      PROBE_INTERVAL_SECONDS: ${PROBE_INTERVAL_SECONDS:-15}
+      PROMETHEUS_URL: http://prometheus:9090
+
+  incident-service:
+    <<: *service
+    build: { context: ./services, dockerfile: incident/Dockerfile }
+    image: cloudtech360/incident-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: incident
+      DB_SCHEMA: incident
+      ROOT_PATH: /api/incident
+
+  notification-service:
+    <<: *service
+    build: { context: ./services, dockerfile: notification/Dockerfile }
+    image: cloudtech360/notification-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: notification
+      DB_SCHEMA: notification
+      ROOT_PATH: /api/notification
+
+  reporting-service:
+    <<: *service
+    build: { context: ./services, dockerfile: reporting/Dockerfile }
+    image: cloudtech360/reporting-service:1.0.0
+    environment:
+      <<: *service-env
+      SERVICE_NAME: reporting
+      DB_SCHEMA: reporting
+      ROOT_PATH: /api/reporting
+      SNAPSHOT_INTERVAL_SECONDS: ${SNAPSHOT_INTERVAL_SECONDS:-600}
+
+  # ------------------------------------------------------------------ Frontend + passerelle
+  frontend:
+    build: { context: ./frontend }
+    image: cloudtech360/frontend:1.0.0
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:8080"
+    networks: [cloudtech-net]
+    depends_on:
+      auth-service: { condition: service_healthy }
+      admin-service: { condition: service_healthy }
+      employee-service: { condition: service_healthy }
+      project-service: { condition: service_healthy }
+      monitoring-service: { condition: service_healthy }
+      incident-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      reporting-service: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ Observabilité (optionnel)
+  # Activé avec : docker compose --profile observability up -d
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [cloudtech-net]
+
+networks:
+  cloudtech-net:
+    name: cloudtech-net
+    driver: bridge
+
+volumes:
+  pgdata:
+    name: cloudtech360_pgdata
+  redisdata:
+    name: cloudtech360_redisdata

@@ -1,0 +1,42 @@
+# Base Kustomize : kubectl apply -k k8s/base
+# Remplacer OWNER par le propriétaire du registre GHCR, ou définir newTag via la CI.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- 00-namespaces.yaml
+- 10-config.yaml
+- 20-postgres.yaml
+- 21-redis.yaml
+- 30-services.yaml
+- 40-frontend.yaml
+- 50-ingress.yaml
+- 60-networkpolicies.yaml
+- 70-observability.yaml
+images:
+- name: cloudtech360/auth-service
+  newName: ghcr.io/OWNER/cloudtech360-auth-service
+  newTag: 1.0.0
+- name: cloudtech360/admin-service
+  newName: ghcr.io/OWNER/cloudtech360-admin-service
+  newTag: 1.0.0
+- name: cloudtech360/employee-service
+  newName: ghcr.io/OWNER/cloudtech360-employee-service
+  newTag: 1.0.0
+- name: cloudtech360/project-service
+  newName: ghcr.io/OWNER/cloudtech360-project-service
+  newTag: 1.0.0
+- name: cloudtech360/monitoring-service
+  newName: ghcr.io/OWNER/cloudtech360-monitoring-service
+  newTag: 1.0.0
+- name: cloudtech360/incident-service
+  newName: ghcr.io/OWNER/cloudtech360-incident-service
+  newTag: 1.0.0
+- name: cloudtech360/notification-service
+  newName: ghcr.io/OWNER/cloudtech360-notification-service
+  newTag: 1.0.0
+- name: cloudtech360/reporting-service
+  newName: ghcr.io/OWNER/cloudtech360-reporting-service
+  newTag: 1.0.0
+- name: cloudtech360/frontend
+  newName: ghcr.io/OWNER/cloudtech360-frontend
+  newTag: 1.0.0

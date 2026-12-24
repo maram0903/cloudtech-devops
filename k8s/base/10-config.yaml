@@ -1,0 +1,34 @@
+# Configuration non sensible
+# NE PAS MODIFIER À LA MAIN : généré par k8s/tools/generate_base.py
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudtech-config
+  namespace: crm
+  labels:
+    app.kubernetes.io/name: config
+    app.kubernetes.io/part-of: cloudtech360
+    app.kubernetes.io/managed-by: kustomize
+data:
+  LOG_LEVEL: INFO
+  POSTGRES_HOST: postgres.data.svc.cluster.local
+  POSTGRES_PORT: '5432'
+  POSTGRES_DB: cloudtech
+  POSTGRES_USER: cloudtech
+  REDIS_URL: redis://redis.data.svc.cluster.local:6379/0
+  JWT_EXPIRES_MINUTES: '120'
+  REFRESH_EXPIRES_DAYS: '14'
+  PASSWORD_RESET_MINUTES: '30'
+  PUBLIC_APP_URL: https://cloudtech.example.com
+  CORS_ORIGINS: https://cloudtech.example.com
+  PASSWORD_RESET_DELIVERY: smtp
+  SMTP_HOST: smtp.example.com
+  SMTP_PORT: '587'
+  SMTP_FROM: CloudTech 360 <no-reply@example.com>
+  SEED_DEMO_DATA: 'false'
+  HTTP_TIMEOUT_SECONDS: '3'
+  HTTP_RETRIES: '2'
+  PROBE_INTERVAL_SECONDS: '15'
+  SIMULATOR_INTERVAL_SECONDS: '0'
+  SNAPSHOT_INTERVAL_SECONDS: '600'
+  PROMETHEUS_URL: http://prometheus.observability.svc.cluster.local:9090
