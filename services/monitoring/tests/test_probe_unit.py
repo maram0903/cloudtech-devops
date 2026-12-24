@@ -31,3 +31,17 @@ def test_probe_reports_unavailable_on_connection_error(monkeypatch):
     monkeypatch.setattr(probe.httpx, "get", boom)
     ok, latency = probe.probe("http://auth-service:8000/health")
     assert ok is False and latency >= 0
+
+
+def test_failure_during_startup_is_ignored_until_service_was_seen(monkeypatch):
+    monkeypatch.setattr(probe, "_seen_available", set())
+    monkeypatch.setattr(probe, "_started_at", probe.time.monotonic())
+    assert probe.is_starting("Auth Service", ok=False) is True
+    assert probe.is_starting("Auth Service", ok=True) is False
+    assert probe.is_starting("Auth Service", ok=False) is False  # vraie panne : signalée tout de suite
+
+
+def test_failure_is_reported_once_startup_grace_is_over(monkeypatch):
+    monkeypatch.setattr(probe, "_seen_available", set())
+    monkeypatch.setattr(probe, "_started_at", probe.time.monotonic() - probe.STARTUP_GRACE_SECONDS - 1)
+    assert probe.is_starting("Auth Service", ok=False) is False

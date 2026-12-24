@@ -23,7 +23,7 @@ flowchart LR
     R -.REST interne /internal/stats.-> A & E & P & M & I & N
 
     A & AD & E & P & M & I & N & R --> PG[(PostgreSQL<br/>1 schéma par service)]
-    A & AD & E & P & M & I & N & R <--> RD[(Redis<br/>Pub/Sub · cache · révocation)]
+    A & AD & E & P & M & I & N & R <--> RD[(Redis<br/>événements · cache · révocation)]
 ```
 
 Les flèches pointillées et les accès Pub/Sub et cache passent par les **sidecars Dapr** (voir ci-dessous).

@@ -25,6 +25,11 @@ from . import engine
 log = logging.getLogger("monitoring.probe")
 
 PROBE_TIMEOUT_SECONDS = 2.0
+# Au lancement de la plateforme, un service jamais vu disponible est probablement encore en train de démarrer :
+# pendant ce délai, son échec n'ouvre ni alerte ni incident. Un service déjà vu disponible n'est pas concerné.
+STARTUP_GRACE_SECONDS = 120.0
+_started_at = time.monotonic()
+_seen_available: set[str] = set()
 
 # Les microservices de la plateforme (CDC §5.1) et la passerelle, sondés en permanence
 PLATFORM_SERVICES = [
@@ -71,10 +76,20 @@ def probe(url: str) -> tuple[bool, int]:
     return ok, round((time.perf_counter() - start) * 1000)
 
 
+def is_starting(name: str, ok: bool) -> bool:
+    """Vrai si l'échec de la sonde s'explique par le démarrage de la plateforme."""
+    if ok:
+        _seen_available.add(name)
+        return False
+    return name not in _seen_available and time.monotonic() - _started_at < STARTUP_GRACE_SECONDS
+
+
 def run_once() -> None:
     services = ctx.db.fetch_all("SELECT * FROM monitored_services WHERE is_active AND probe_url IS NOT NULL")
     for service in services:
         ok, latency = probe(service["probe_url"])
+        if is_starting(service["name"], ok):
+            continue
         engine.record(service, ok, None, None, latency if ok else None)
         SERVICE_AVAILABLE.labels(service["name"]).set(1 if ok else 0)
         if ok:
