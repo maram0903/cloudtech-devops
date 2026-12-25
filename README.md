@@ -24,6 +24,13 @@ CloudTech 360 réunit dans une seule interface la gestion des équipes et des pr
 suivi des incidents. Quand un service tombe en panne, la plateforme le détecte, ouvre un incident, prévient les
 techniciens et met à jour les indicateurs, sans intervention humaine.
 
+## 🎥 Démonstration
+
+La plateforme en action : autoscaling sur Kubernetes, panne détectée et incident ouvert automatiquement, notifications
+livrées grâce à Dapr après une coupure.
+
+[▶️ Voir la démo de CloudTech 360 sur Vimeo](https://vimeo.com/1257951863)
+
 ## Sommaire
 
 [Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Aperçu](#aperçu) ·
