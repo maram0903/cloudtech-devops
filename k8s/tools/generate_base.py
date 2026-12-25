@@ -350,7 +350,7 @@ def autoscaling() -> list[dict]:
             "minReplicas": 2, "maxReplicas": 6,
             "metrics": [{"type": "Resource",
                          "resource": {"name": "cpu", "target": {"type": "Utilization", "averageUtilization": 50}}}],
-            # Réduction après 30 s de calme au lieu de 5 min par défaut : visible pendant une démonstration
+            # Réduction après 30 s de calme au lieu de 5 min par défaut
             "behavior": {"scaleDown": {"stabilizationWindowSeconds": 30}},
         },
     }]

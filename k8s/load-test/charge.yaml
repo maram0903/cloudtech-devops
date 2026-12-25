@@ -1,7 +1,4 @@
-# Générateur de charge pour montrer l'autoscaling du frontend. DÉMONSTRATION UNIQUEMENT.
-#   kubectl apply -f k8s/demo/charge.yaml
-#   kubectl scale deployment/charge --replicas=1    (démarrer)
-#   kubectl scale deployment/charge --replicas=0    (arrêter)
+# Test de charge du frontend, à l'arrêt par défaut (0 pod). Ne pas déployer en production.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

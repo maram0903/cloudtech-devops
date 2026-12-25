@@ -26,7 +26,7 @@ techniciens et met à jour les indicateurs, sans intervention humaine.
 
 ## Sommaire
 
-[Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Démonstration](#démonstration-en-5-minutes) ·
+[Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Aperçu](#aperçu) ·
 [Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-et-données) · [Tests](#tests) ·
 [CI/CD](#cicd) · [Kubernetes](#kubernetes) · [Supervision](#supervision) · [Sécurité](#sécurité) ·
 [Exploitation](#exploitation) · [Limites](#limites)
@@ -78,20 +78,7 @@ Mot de passe commun : **`CloudTech@2026`**. Un clic sur une carte de l'écran de
 | Technicien IT | `tech@cloudtech360.demo` | Supervision, alertes, traitement des incidents |
 | Employé | `employee@cloudtech360.demo` | Profil, tâches et projets affectés, notifications |
 
-## Démonstration en 5 minutes
-
-Le scénario central du projet, d'une panne jusqu'à sa résolution :
-
-1. Se connecter en **technicien** (`tech@cloudtech360.demo`).
-2. **Supervision** → choisir un service → **Panne totale**.
-3. Une alerte critique est enregistrée et un incident `INC-10xx` s'ouvre automatiquement.
-4. La cloche de notifications s'incrémente pour les personnes concernées.
-5. **Incidents** → ouvrir l'incident → **Prendre en charge**, commenter, **Résoudre**, puis **Clôturer**.
-6. **Rapports** : temps de résolution, respect des SLA et tendances sont à jour.
-7. De retour sur le service, **Rétablissement** : l'alerte se résout toute seule.
-
-Pour montrer les droits par rôle, se reconnecter en **employé** : les espaces Supervision et Administration ne sont plus
-accessibles.
+## Aperçu
 
 | Supervision | Incidents |
 |---|---|
@@ -243,8 +230,7 @@ kubectl apply -k k8s/overlays/local
 kubectl -n crm get pods          # 2/2 : application + sidecar Dapr
 ```
 
-Démonstrations prêtes à lancer (auto-réparation, autoscaling sous charge, reprise des événements avec Dapr) et guide
-complet : [k8s/README.md](k8s/README.md).
+Guide complet : [k8s/README.md](k8s/README.md).
 
 ## Supervision
 
