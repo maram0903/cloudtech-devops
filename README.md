@@ -131,7 +131,8 @@ qu'ils ne sont pas traités. Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 ```
 
 Documentation détaillée : [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Événements](docs/EVENTS.md) ·
-[Kubernetes](k8s/README.md). Swagger de chaque service : `http://localhost:3000/api/<service>/docs`.
+[Kubernetes](k8s/README.md) · [Annexe : commandes Docker et Kubernetes](docs/COMMANDES.md). Swagger de chaque service :
+`http://localhost:3000/api/<service>/docs`.
 
 ## Frontend
 
