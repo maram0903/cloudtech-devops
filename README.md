@@ -55,8 +55,7 @@ make env                        # crée .env avec des secrets aléatoires
 docker compose up --build -d    # construit et démarre toute la plateforme
 ```
 
-Ouvrir ensuite **http://localhost:3000**. Le premier démarrage prend quelques minutes, le temps de construire les images ;
-`docker compose ps` doit afficher tous les conteneurs `healthy`.
+L'application est disponible sur **http://localhost:3000**.
 
 <details>
 <summary>Sans <code>make</code> (Windows)</summary>
