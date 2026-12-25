@@ -104,7 +104,6 @@ metadata:
     app.kubernetes.io/part-of: cloudtech360
     app.kubernetes.io/managed-by: kustomize
 spec:
-  replicas: 2
   strategy:
     type: RollingUpdate
     rollingUpdate:

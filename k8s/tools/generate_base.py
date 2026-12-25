@@ -325,7 +325,7 @@ def frontend() -> list[dict]:
     container["startupProbe"] = {"httpGet": {"path": "/healthz", "port": "http"}, "periodSeconds": 2, "failureThreshold": 15}
     container["readinessProbe"] = {"httpGet": {"path": "/healthz", "port": "http"}, "periodSeconds": 10}
     container["livenessProbe"] = {"httpGet": {"path": "/healthz", "port": "http"}, "periodSeconds": 20}
-    dep["spec"]["replicas"] = 2
+    dep["spec"].pop("replicas")  # nombre de pods géré par l'autoscaler (voir autoscaling)
     dep["spec"]["template"]["spec"]["volumes"] = [{"name": "tmp", "emptyDir": {}},
                                                   {"name": "cache", "emptyDir": {}},
                                                   {"name": "nginx-conf", "configMap": {"name": "frontend-nginx"}}]
@@ -338,6 +338,22 @@ def frontend() -> list[dict]:
     dep["spec"]["template"]["spec"]["securityContext"] = {**SECURE_POD, "runAsUser": 101, "runAsGroup": 101}
     docs += front
     return docs
+
+
+def autoscaling() -> list[dict]:
+    """Le frontend passe de 2 à 6 pods selon le CPU consommé (nécessite metrics-server)."""
+    return [{
+        "apiVersion": "autoscaling/v2", "kind": "HorizontalPodAutoscaler",
+        "metadata": {"name": "frontend", "namespace": APP_NS, "labels": labels("frontend")},
+        "spec": {
+            "scaleTargetRef": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "frontend"},
+            "minReplicas": 2, "maxReplicas": 6,
+            "metrics": [{"type": "Resource",
+                         "resource": {"name": "cpu", "target": {"type": "Utilization", "averageUtilization": 50}}}],
+            # Réduction après 30 s de calme au lieu de 5 min par défaut : visible pendant une démonstration
+            "behavior": {"scaleDown": {"stabilizationWindowSeconds": 30}},
+        },
+    }]
 
 
 def ingress() -> list[dict]:
@@ -513,7 +529,8 @@ def main() -> None:
     kust = {
         "apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization",
         "resources": ["00-namespaces.yaml", "10-config.yaml", "20-postgres.yaml", "21-redis.yaml", "25-dapr.yaml",
-                      "30-services.yaml", "40-frontend.yaml", "50-ingress.yaml", "60-networkpolicies.yaml","70-observability.yaml"],
+                      "30-services.yaml", "40-frontend.yaml", "50-ingress.yaml", "60-networkpolicies.yaml",
+                      "70-observability.yaml", "80-autoscaling.yaml"],
     }
     kust["images"] = [{"name": f"{IMAGE_PREFIX}/{s.removeprefix(IMAGE_PREFIX + '-')}",
                        "newName": f"ghcr.io/OWNER/{s}", "newTag": TAG} for s in images]
@@ -522,6 +539,7 @@ def main() -> None:
         "# Remplacer OWNER par le propriétaire du registre GHCR, ou définir newTag via la CI.\n"
         + yaml.safe_dump(kust, sort_keys=False), encoding="utf-8")
     dump(prometheus(), BASE / "70-observability.yaml", "Supervision Prometheus (namespace observability)")
+    dump(autoscaling(), BASE / "80-autoscaling.yaml", "Autoscaling du frontend (nécessite metrics-server)")
     print("manifests générés dans", BASE)
 
 

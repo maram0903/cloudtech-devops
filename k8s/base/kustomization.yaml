@@ -13,6 +13,7 @@ resources:
 - 50-ingress.yaml
 - 60-networkpolicies.yaml
 - 70-observability.yaml
+- 80-autoscaling.yaml
 images:
 - name: cloudtech360/auth-service
   newName: ghcr.io/OWNER/cloudtech360-auth-service

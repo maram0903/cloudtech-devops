@@ -29,7 +29,7 @@ techniciens et met à jour les indicateurs, sans intervention humaine.
 [Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Démonstration](#démonstration-en-5-minutes) ·
 [Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-et-données) · [Tests](#tests) ·
 [CI/CD](#cicd) · [Kubernetes](#kubernetes) · [Supervision](#supervision) · [Sécurité](#sécurité) ·
-[Exploitation](#exploitation) · [Limites](#limites-et-perspectives)
+[Exploitation](#exploitation) · [Limites](#limites)
 
 ## Réalisations
 
@@ -41,7 +41,7 @@ techniciens et met à jour les indicateurs, sans intervention humaine.
 | **Communication** | Appels directs et événements entre services, avec Dapr |
 | **Conteneurs** | Une image par service, utilisateur non root, contrôles de santé, démarrage en une commande |
 | **Intégration continue** | GitHub Actions : tests, analyses de sécurité, construction et publication des images |
-| **Déploiement** | Pipeline Jenkins et manifests Kubernetes (Kustomize) |
+| **Déploiement** | Pipeline Jenkins et manifests Kubernetes (Kustomize), autoscaling du frontend |
 | **Supervision** | Sondes sur chaque service, alertes, incidents automatiques, métriques Prometheus |
 
 ## Démarrage rapide
@@ -229,6 +229,7 @@ Les ressources sont réparties dans trois namespaces : `crm` (application), `dat
 | Sondes de santé | N'envoyer du trafic qu'aux pods prêts, redémarrer ceux qui sont bloqués |
 | Requests et limits | Empêcher un service de prendre toutes les ressources |
 | Mises à jour progressives | Démarrer le nouveau pod avant d'arrêter l'ancien |
+| Autoscaling (HPA) | Passer le frontend de 2 à 6 pods quand le CPU dépasse 50 %, puis redescendre |
 | NetworkPolicies | Refuser le trafic par défaut, n'autoriser que les échanges utiles |
 | Ingress | Point d'entrée HTTPS unique |
 
@@ -242,7 +243,8 @@ kubectl apply -k k8s/overlays/local
 kubectl -n crm get pods          # 2/2 : application + sidecar Dapr
 ```
 
-Guide complet : [k8s/README.md](k8s/README.md).
+Démonstrations prêtes à lancer (auto-réparation, autoscaling sous charge, reprise des événements avec Dapr) et guide
+complet : [k8s/README.md](k8s/README.md).
 
 ## Supervision
 
@@ -316,12 +318,11 @@ Une migration `services/<service>/migrations/NNN_description.sql` est appliquée
 démarrage du service.
 </details>
 
-## Limites et perspectives
+## Limites
 
 - Les microservices de la plateforme sont sondés réellement ; les équipements d'exemple (routeur, NAS, messagerie…) sont
   **simulés**.
-- PostgreSQL et Redis tournent en une seule instance : en production, prévoir des services managés avec sauvegardes.
-- Pistes d'évolution : tableaux de bord Grafana, traces distribuées, autoscaling Kubernetes, chart Helm.
+- PostgreSQL et Redis tournent en une seule instance.
 
 ---
 

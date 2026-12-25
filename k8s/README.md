@@ -13,9 +13,12 @@ Manifests de base (CDC §5.2) : namespaces `crm` (applicatif), `data` (PostgreSQ
 | `base/21-redis.yaml` | Redis 7 (StatefulSet + PVC, persistance AOF) |
 | `base/25-dapr.yaml` | Dapr : Pub/Sub, state store, résilience, configuration des sidecars |
 | `base/30-services.yaml` | Les 8 microservices : Deployment + Service |
-| `base/40-frontend.yaml` | Frontend et passerelle Nginx (2 réplicas) |
+| `base/40-frontend.yaml` | Frontend et passerelle Nginx |
 | `base/50-ingress.yaml` | Point d'entrée HTTPS unique |
 | `base/60-networkpolicies.yaml` | Refus par défaut dans `crm`, sidecars joignables entre microservices seulement, PostgreSQL/Redis depuis `crm` seulement |
+| `base/80-autoscaling.yaml` | Autoscaling du frontend : 2 à 6 pods selon le CPU |
+| `metrics-server/` | Mesure du CPU pour un cluster local (Docker Desktop, kind) |
+| `demo/charge.yaml` | Générateur de charge pour montrer l'autoscaling |
 | `secret.example.yaml` | Modèle de secrets (ne pas committer de vraies valeurs) |
 | `tools/generate_base.py` | Génère les fichiers ci-dessus à partir de `infra/` et `frontend/nginx/` |
 
@@ -54,9 +57,46 @@ l'application : `kubectl -n crm rollout restart deployment`.
 Lors d'une mise à jour, l'ancien pod reste 45 s en `Terminating` : il continue de répondre pendant que les autres
 sidecars apprennent la nouvelle adresse. C'est voulu, sinon les appels échouent pendant une vingtaine de secondes.
 
+## Démonstrations
+
+Sur un cluster local, ouvrir l'application avec `kubectl -n crm port-forward svc/frontend 3000:8080`.
+
+**Panne réelle → incident automatique**
+
+```bash
+kubectl -n crm scale deployment/project-service --replicas=0   # Supervision puis Incidents
+kubectl -n crm scale deployment/project-service --replicas=1
+```
+
+**Dapr : aucun événement perdu**
+
+```bash
+kubectl -n crm scale deployment/notification-service --replicas=0
+# Supervision → Bus RabbitMQ → Panne totale : l'incident est créé, la notification attend dans Redis
+kubectl -n crm scale deployment/notification-service --replicas=1   # la notification est livrée au retour
+```
+
+**Auto-réparation**
+
+```bash
+kubectl -n crm delete pod -l app.kubernetes.io/name=auth-service --wait=false
+kubectl -n crm get pods -w
+```
+
+**Autoscaling sous charge**
+
+```bash
+kubectl apply -k k8s/metrics-server                  # une seule fois, cluster local uniquement
+kubectl apply -f k8s/demo/charge.yaml                # créé à l'arrêt (0 pod)
+kubectl scale deployment/charge --replicas=1         # la charge commence
+kubectl -n crm get hpa frontend -w                   # REPLICAS monte de 2 vers 6
+kubectl scale deployment/charge --replicas=0         # la charge s'arrête, retour à 2
+```
+
 ## Prérequis du cluster
 
 - Dapr 1.19 (`dapr init -k`).
+- metrics-server pour l'autoscaling. Sur un cluster local : `kubectl apply -k k8s/metrics-server`.
 - Un contrôleur Ingress NGINX (`ingressClassName: nginx`) et un certificat TLS `cloudtech-tls`.
 - Un DNS `kube-dns.kube-system.svc.cluster.local` (nécessaire au resolver de la passerelle).
 - Une StorageClass par défaut pour les PVC PostgreSQL et Redis.
@@ -64,7 +104,7 @@ sidecars apprennent la nouvelle adresse. C'est voulu, sinon les appels échouent
 
 ## Limites connues (prototype académique)
 
-- Pas de HorizontalPodAutoscaler ni de PodDisruptionBudget : à ajouter avant une vraie mise en production.
-- PostgreSQL et Redis tournent dans le cluster : en production, utiliser un service managé avec sauvegardes.
+- L'autoscaling porte sur le frontend ; les microservices gardent un pod chacun.
+- PostgreSQL et Redis tournent dans le cluster, en une seule instance.
 - Pas de contrôle d'accès Dapr (ACL) entre services : `/internal/*` reste protégé par `INTERNAL_API_KEY`.
 - Pas de Helm : la base Kustomize suffit à la démonstration (CDC §14.1 accepte l'un ou l'autre).
