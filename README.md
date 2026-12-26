@@ -4,6 +4,8 @@
 
 **Plateforme d'administration et de supervision IT, en architecture microservices**
 
+**Français** · [English](README.en.md)
+
 [![CI](https://github.com/maram0903/cloudtech-devops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maram0903/cloudtech-devops/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-8_microservices-009688?logo=fastapi&logoColor=white)
