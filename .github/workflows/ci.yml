@@ -36,7 +36,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}/services/common
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -56,7 +56,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -71,7 +71,7 @@ jobs:
     name: Hadolint — Dockerfiles
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lint des Dockerfiles
         run: |
           status=0
@@ -86,7 +86,7 @@ jobs:
     name: Gitleaks — détection de secrets
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # tout l'historique : un secret supprimé reste dans Git
       - name: Gitleaks
@@ -100,7 +100,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -124,7 +124,7 @@ jobs:
       contents: read
       packages: write   # publication GHCR (branche main uniquement)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Créer le .env de test (secrets générés pour l'exécution)
         run: python3 scripts/init_env.py --force
 
