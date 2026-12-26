@@ -41,7 +41,7 @@ notifications delivered after an interruption thanks to Dapr.
 [What we built](#what-we-built) · [Quick start](#quick-start) · [Screenshots](#screenshots) ·
 [Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-and-data) · [Tests](#tests) ·
 [CI/CD](#cicd) · [DevSecOps](#devsecops) · [Kubernetes](#kubernetes) · [Monitoring](#monitoring) · [Security](#security) ·
-[Operations](#operations) · [Limitations](#limitations)
+[Operations](#operations)
 
 ## What we built
 
@@ -333,11 +333,6 @@ cd frontend && npm install && npm run dev
 A migration named `services/<service>/migrations/NNN_description.sql` is applied automatically, only once, when the
 service starts.
 </details>
-
-## Limitations
-
-- The platform's microservices are genuinely probed; the sample equipment (router, NAS, mail server…) is **simulated**.
-- PostgreSQL and Redis each run as a single instance.
 
 ---
 

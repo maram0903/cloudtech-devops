@@ -39,7 +39,7 @@ livrées grâce à Dapr après une coupure.
 [Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Aperçu](#aperçu) ·
 [Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-et-données) · [Tests](#tests) ·
 [CI/CD](#cicd) · [DevSecOps](#devsecops) · [Kubernetes](#kubernetes) · [Supervision](#supervision) · [Sécurité](#sécurité) ·
-[Exploitation](#exploitation) · [Limites](#limites)
+[Exploitation](#exploitation)
 
 ## Réalisations
 
@@ -331,12 +331,6 @@ cd frontend && npm install && npm run dev
 Une migration `services/<service>/migrations/NNN_description.sql` est appliquée automatiquement, une seule fois, au
 démarrage du service.
 </details>
-
-## Limites
-
-- Les microservices de la plateforme sont sondés réellement ; les équipements d'exemple (routeur, NAS, messagerie…) sont
-  **simulés**.
-- PostgreSQL et Redis tournent en une seule instance.
 
 ---
 
