@@ -14,6 +14,7 @@
 ![Dapr](https://img.shields.io/badge/Dapr-1.19-0D2192?logo=dapr&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Kustomize-326CE5?logo=kubernetes&logoColor=white)
 ![Jenkins](https://img.shields.io/badge/Jenkins-CD-D24939?logo=jenkins&logoColor=white)
+![DevSecOps](https://img.shields.io/badge/DevSecOps-SAST_%C2%B7_DAST-2E7D32?logo=owasp&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-m%C3%A9triques-E6522C?logo=prometheus&logoColor=white)
 
 ![Tableau de bord](docs/images/tableau-de-bord.png)
@@ -33,10 +34,30 @@ livrées grâce à Dapr après une coupure.
 
 ## Sommaire
 
-[Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Aperçu](#aperçu) ·
+[DevSecOps](#devsecops) · [Réalisations](#réalisations) · [Démarrage](#démarrage-rapide) · [Aperçu](#aperçu) ·
 [Architecture](#architecture) · [Frontend](#frontend) · [Backend](#backend-et-données) · [Tests](#tests) ·
 [CI/CD](#cicd) · [Kubernetes](#kubernetes) · [Supervision](#supervision) · [Sécurité](#sécurité) ·
 [Exploitation](#exploitation) · [Limites](#limites)
+
+## DevSecOps
+
+La sécurité est intégrée au pipeline GitHub Actions : chaque `git push` sur `main` et chaque pull request passent par
+ces contrôles avant la publication des images.
+
+| Contrôle | Outil | Mise en œuvre | Bloquant |
+|---|---|---|:---:|
+| **Secrets** | Gitleaks | Analyse de tout l'historique Git, pas seulement du dernier commit | Oui |
+| **SAST** | Semgrep | Règles Python, Docker et secrets ; résultats SARIF envoyés dans l'onglet *Security* de GitHub | Oui |
+| **Dockerfiles** | Hadolint | Échec dès le niveau `warning` | Oui |
+| **Images** | Trivy | Échec sur toute vulnérabilité `CRITICAL` qui a un correctif | Oui |
+| **DAST** | OWASP ZAP | Scan passif de la plateforme démarrée, avec exploration par navigateur ; rapport HTML et JSON | Non |
+| **Dépendances** | Dependabot | Mises à jour hebdomadaires : pip, npm, images Docker et GitHub Actions | – |
+
+**Côté exécution**, les pods applicatifs tournent sans utilisateur root (`runAsNonRoot`), sans élévation de privilèges et
+avec un système de fichiers en lecture seule. Les images publiées portent le SHA du commit, ce qui relie chaque version
+déployée à son code.
+
+Pipeline : [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 ## Réalisations
 
@@ -208,11 +229,8 @@ Hors ZAP, informatif, un contrôle en échec bloque la suite : une image n'est p
 | Outil | Rôle |
 |---|---|
 | **GitHub Actions** | Tests, construction et publication des images à chaque envoi sur `main` |
-| **Hadolint** · **Semgrep** | Bonnes pratiques des Dockerfiles, analyse du code source (SAST) |
-| **OWASP ZAP** | Analyse de l'application démarrée (DAST), rapport téléchargeable, non bloquant |
-| **Gitleaks** · **Trivy** | Recherche de secrets dans l'historique, vulnérabilités des images |
+| **Contrôles de sécurité** | Secrets, code, Dockerfiles, images et application démarrée : voir [DevSecOps](#devsecops) |
 | **Jenkins** | Déploiement de la version choisie, contrôle des pods, retour arrière en cas d'échec |
-| **Dependabot** | Propositions de mise à jour des dépendances |
 
 ## Kubernetes
 
