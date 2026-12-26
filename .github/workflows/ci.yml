@@ -149,6 +149,27 @@ jobs:
           python3 -m pip install httpx
           python3 scripts/e2e_acceptance.py
 
+      # DAST : ZAP explore l'application démarrée et analyse ses réponses (scan passif, sans attaque).
+      # Rapport informatif : une alerte n'empêche pas la publication des images.
+      - name: OWASP ZAP — analyse dynamique (DAST)
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" zaproxy/zap-stable:2.17.1 \
+            zap-baseline.py -t http://localhost:3000 -j -m 1 -I \
+            -r rapport-zap.html -J rapport-zap.json | tee zap.log
+          { echo "### OWASP ZAP"; echo '```'; grep -E '^(WARN|FAIL)-' zap.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rapport ZAP
+        if: ${{ !cancelled() && hashFiles('zap/rapport-zap.html') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-zap
+          path: zap/rapport-zap.*
+          retention-days: 30
+
       - name: Journaux en cas d'échec
         if: failure()
         run: docker compose logs --tail=200

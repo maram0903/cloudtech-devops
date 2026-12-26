@@ -198,17 +198,18 @@ make e2e        # plateforme démarrée
 flowchart LR
     G[git push] --> T["Tests unitaires<br/>build frontend"]
     G --> Q["Hadolint · Gitleaks<br/>Semgrep"]
-    T & Q --> B[Images Docker] --> V["Trivy"] --> E["Tests<br/>d'acceptation"] --> R["Publication GHCR<br/>(main)"]
+    T & Q --> B[Images Docker] --> V["Trivy"] --> E["Tests<br/>d'acceptation"] --> D["OWASP ZAP<br/>(DAST)"] --> R["Publication GHCR<br/>(main)"]
     R --> J["Jenkins<br/>déploiement Kubernetes"] --> H{Pods sains ?}
     H -->|non| X[Retour arrière]
 ```
 
-Un contrôle en échec bloque la suite : une image n'est publiée que si elle a passé tous les tests.
+Hors ZAP, informatif, un contrôle en échec bloque la suite : une image n'est publiée que si elle a passé tous les tests.
 
 | Outil | Rôle |
 |---|---|
 | **GitHub Actions** | Tests, construction et publication des images à chaque envoi sur `main` |
-| **Hadolint** · **Semgrep** | Bonnes pratiques des Dockerfiles, analyse du code source |
+| **Hadolint** · **Semgrep** | Bonnes pratiques des Dockerfiles, analyse du code source (SAST) |
+| **OWASP ZAP** | Analyse de l'application démarrée (DAST), rapport téléchargeable, non bloquant |
 | **Gitleaks** · **Trivy** | Recherche de secrets dans l'historique, vulnérabilités des images |
 | **Jenkins** | Déploiement de la version choisie, contrôle des pods, retour arrière en cas d'échec |
 | **Dependabot** | Propositions de mise à jour des dépendances |
